@@ -3,11 +3,11 @@
 // @name:zh-CN   X/Twitter 侧栏固定增强
 // @name:zh-TW   X/Twitter 側欄固定增強
 // @name:ja      X/Twitter サイドバー固定
-// @version      1.1
-// @description  Hide Home / Follow / Post / Right column; pin Bookmarks below X
-// @description:zh-CN 隐藏主页、推荐关注、发帖按钮、右侧栏；钉选书签到 X 标下
-// @description:zh-TW 隱藏主頁、推薦關注、發帖按鈕、右側欄；釘選書籤到 X 標下
-// @description:ja    ホーム・おすすめフォロー・投稿・右カラムを非表示；ブックマークを X 下に固定
+// @version      1.2
+// @description  Hide Home / Follow / Post / Call / Right column; pin Bookmarks below X
+// @description:zh-CN 隐藏主页、推荐关注、发帖按钮、通话按钮、右侧栏；钉选书签到 X 标下
+// @description:zh-TW 隱藏主頁、推薦關注、發帖按鈕、通話按鈕、右側欄；釘選書籤到 X 標下
+// @description:ja    ホーム・おすすめフォロー・投稿・通話・右カラムを非表示；ブックマークを X 下に固定
 // @license      MIT
 // @author       hanzhsun
 // @match        https://x.com/*
@@ -25,15 +25,18 @@
 (function () {
     'use strict';
 
-    const SCRIPT_VERSION = '1.1';
+    const SCRIPT_VERSION = '1.2';
     const PANEL_ID = 'xSidebarPinSettingsPanel';
     const BOOKMARKS_LINK_ID = 'x-clean-bookmarks-link';
     const BOOKMARKS_HREF = '/i/history';
+    const CALL_ICON_PATH_PREFIX = 'M3 6.42383C3.00022 4.533 4.533 3.00022 6.42383 3';
+    const CALL_ARIA_RE = /^(Call|Calls|通话|通話|コール)\b/i;
 
     const defaultSettings = {
         hideHome: true,
         hideFollow: true,
         hidePostButton: true,
+        hideCall: true,
         pinBookmarksBelowX: true,
         hideRightColumn: true,
         cssWidth: 680,
@@ -43,6 +46,7 @@
         hideHome: GM_getValue('hideHome', defaultSettings.hideHome),
         hideFollow: GM_getValue('hideFollow', defaultSettings.hideFollow),
         hidePostButton: GM_getValue('hidePostButton', defaultSettings.hidePostButton),
+        hideCall: GM_getValue('hideCall', defaultSettings.hideCall),
         pinBookmarksBelowX: GM_getValue(
             'pinBookmarksBelowX',
             GM_getValue('bookmarksUnderMore', defaultSettings.pinBookmarksBelowX)
@@ -67,6 +71,7 @@
             hideHome: 'Hide Home',
             hideFollow: 'Hide Follow',
             hidePostButton: 'Hide Post',
+            hideCall: 'Hide Call',
             hideRightColumn: 'Hide Right Column',
             pinBookmarksBelowX: 'Pin Bookmarks',
             cssWidth: 'Primary column width',
@@ -80,6 +85,7 @@
             hideHome: '隱藏主頁',
             hideFollow: '隱藏關注',
             hidePostButton: '隱藏發帖',
+            hideCall: '隱藏通話',
             hideRightColumn: '隱藏右側欄',
             pinBookmarksBelowX: '釘選書籤',
             cssWidth: '主欄寬度',
@@ -93,6 +99,7 @@
             hideHome: '隐藏主页',
             hideFollow: '隐藏关注',
             hidePostButton: '隐藏发帖',
+            hideCall: '隐藏通话',
             hideRightColumn: '隐藏右侧栏',
             pinBookmarksBelowX: '钉选书签',
             cssWidth: '主栏宽度',
@@ -106,6 +113,7 @@
             hideHome: 'ホームを非表示',
             hideFollow: 'フォローを非表示',
             hidePostButton: '投稿を非表示',
+            hideCall: '通話を非表示',
             hideRightColumn: '右カラムを非表示',
             pinBookmarksBelowX: 'ブックマークを固定',
             cssWidth: 'メイン欄の幅',
@@ -148,6 +156,11 @@
                             <span class="xpin-label">${currentLanguage.hidePostButton}</span>
                         </label>
                         <label class="xpin-toggle">
+                            <input type="checkbox" id="xpinHideCall" ${settings.hideCall ? 'checked' : ''}>
+                            <span class="xpin-slider"></span>
+                            <span class="xpin-label">${currentLanguage.hideCall}</span>
+                        </label>
+                        <label class="xpin-toggle">
                             <input type="checkbox" id="xpinHideRight" ${settings.hideRightColumn ? 'checked' : ''}>
                             <span class="xpin-slider"></span>
                             <span class="xpin-label">${currentLanguage.hideRightColumn}</span>
@@ -188,6 +201,7 @@
             settings.hideHome = document.getElementById('xpinHideHome').checked;
             settings.hideFollow = document.getElementById('xpinHideFollow').checked;
             settings.hidePostButton = document.getElementById('xpinHidePost').checked;
+            settings.hideCall = document.getElementById('xpinHideCall').checked;
             settings.pinBookmarksBelowX = document.getElementById('xpinPinBookmarks').checked;
             settings.hideRightColumn = document.getElementById('xpinHideRight').checked;
             settings.cssWidth = parseInt(document.getElementById('xpinCssWidth').value, 10) || 680;
@@ -195,6 +209,7 @@
             GM_setValue('hideHome', settings.hideHome);
             GM_setValue('hideFollow', settings.hideFollow);
             GM_setValue('hidePostButton', settings.hidePostButton);
+            GM_setValue('hideCall', settings.hideCall);
             GM_setValue('pinBookmarksBelowX', settings.pinBookmarksBelowX);
             GM_setValue('hideRightColumn', settings.hideRightColumn);
             GM_setValue('cssWidth', settings.cssWidth);
@@ -587,6 +602,43 @@
         });
     }
 
+    function hideSidebarCallRow(el) {
+        if (!el || isInsideOverlayMenu(el)) return;
+        const row =
+            el.closest('a, button, [role="link"], [role="button"], [role="tab"]') ||
+            el.closest('nav > *, [role="navigation"] > *') ||
+            el;
+        if (!row || isPinnedBookmarksEl(row)) return;
+        row.style.setProperty('display', 'none', 'important');
+        row.setAttribute('data-x-pin-hide-call', '1');
+    }
+
+    function hideSidebarCall() {
+        if (!settings.hideCall) return;
+        const header = document.querySelector('header[role="banner"]');
+        if (!header) return;
+
+        header.querySelectorAll(
+            'a[href*="/i/calls"], a[href*="call.x.com"], a[aria-label], button[aria-label], [role="link"][aria-label], [role="button"][aria-label], [role="tab"][aria-label]'
+        ).forEach((el) => {
+            const href = el.getAttribute('href') || '';
+            const aria = (el.getAttribute('aria-label') || '').trim();
+            if (
+                /\/i\/calls/i.test(href) ||
+                /call\.x\.com/i.test(href) ||
+                CALL_ARIA_RE.test(aria)
+            ) {
+                hideSidebarCallRow(el);
+            }
+        });
+
+        header.querySelectorAll('svg path').forEach((path) => {
+            const d = path.getAttribute('d') || '';
+            if (!d.startsWith(CALL_ICON_PATH_PREFIX)) return;
+            hideSidebarCallRow(path);
+        });
+    }
+
     function getViewportMetrics() {
         const layoutW = Math.floor(document.documentElement.clientWidth || window.innerWidth || 0);
         const vv = window.visualViewport;
@@ -754,6 +806,25 @@
             }
         `);
     }
+    if (settings.hideCall) {
+        cssParts.push(`
+            header[role="banner"] a[href*="/i/calls"],
+            header[role="banner"] a[href*="call.x.com"],
+            header[role="banner"] a[aria-label="Call"],
+            header[role="banner"] a[aria-label="Calls"],
+            header[role="banner"] a[aria-label^="Call "],
+            header[role="banner"] a[aria-label^="Calls "],
+            header[role="banner"] a[aria-label="通话"],
+            header[role="banner"] a[aria-label="通話"],
+            header[role="banner"] a[aria-label="コール"],
+            header[role="banner"] a[aria-label^="通话"],
+            header[role="banner"] a[aria-label^="通話"],
+            header[role="banner"] a[aria-label^="コール"],
+            header[role="banner"] [data-x-pin-hide-call="1"] {
+                display: none !important;
+            }
+        `);
+    }
     if (settings.hideRightColumn) {
         cssParts.push(`
             header[role="banner"] { z-index: 3 !important; }
@@ -808,6 +879,7 @@
     function tick() {
         ensurePinnedBookmarks();
         hideSidebarFollow();
+        hideSidebarCall();
         applyResponsivePrimaryLayout();
     }
 
