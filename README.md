@@ -116,16 +116,17 @@ X 帖子记录与管理、黄推 / 广告过滤、界面简化与宽屏、一键
 
 ---
 
-## Postype 净化器（0.1）
+## Postype 净化器（0.2）
 
-屏蔽 Postype 信息流里的加热帖与精选主题合集，并清理屏蔽后留下的分割线。
+屏蔽 Postype 信息流里的加热帖与精选主题合集，清理多余分割线，并隐藏常驻侧栏。
 
 - 加热帖：含「加热」chip，或链接指向 `/promotion/`
 - 精选主题合集：标题含「精选主题合集」，或「查看全部」指向 `collections?...SEARCH_COLLECTION`
 - 分割线：紧挨被屏蔽块的 `Separator`，以及连续重复的分割线
-- 菜单：脚本管理器 → **Postype 净化器：设置**（可分别开关两项）
-- 脚本：`Postype 净化器-0.1.user.js`
-- 版本：**0.1**
+- 常驻侧栏：折叠时用 JS `display:none !important` + 单列 grid 同时生效（避免绝对定位图标轨叠在主栏上）。Postype 的 `sm` 断点是 **744px**
+- 菜单：脚本管理器 → **Postype 净化器：设置**
+- 脚本：`Postype Cleaner.user.js`
+- 版本：**0.2**
 - 作者：hanzhsun
 - EinkBro：可用。内置 Tampermonkey 风格引擎，支持本脚本用到的 `GM_getValue` / `GM_setValue` / `GM_addStyle` / `GM_registerMenuCommand`。安装路径：**设置 → Site Settings → Userscripts**（或点开 `.user.js` 链接安装）；设置菜单在工具栏拼图图标里
 
