@@ -10,13 +10,19 @@
 
 ---
 
-## X/Twitter Sidebar Pin（增强脚本 · 1.1）
+## X/Twitter Sidebar Pin（增强脚本 · 1.3）
 
 与 3.7 配合使用，提供：
 
-- 隐藏主页 / 隐藏关注 / 隐藏发帖 / 隐藏右侧栏 / 钉选书签
+- 隐藏主页 / 隐藏关注 / 隐藏发帖 / 隐藏通话 / 隐藏右侧栏 / 钉选书签
 - 隐藏右侧栏时：左侧栏保持原靠边；主栏尽量居中，左边界不超过侧栏
+- 整体位置滑条：左右平移「左侧栏 + 主栏」（`margin-left`，不破坏侧栏 sticky）
+- 设置面板在页面缩放后可滚动；并对 Clean menu 的 `#settingsPanel` 做视口适配补丁（不改 Clean menu 脚本）
 - iPad / 捏合缩放：按可见视口（`visualViewport`）计算宽度与位置
+
+- 脚本：`X-Twitter Sidebar Pin.user.js`
+- 版本：**1.3**
+- 菜单：Tampermonkey → **侧栏固定设置**
 
 详细实现说明见 [docs/X-Twitter-Sidebar-Pin.md](docs/X-Twitter-Sidebar-Pin.md)。
 

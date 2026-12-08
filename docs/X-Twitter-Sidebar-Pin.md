@@ -1,10 +1,10 @@
-# X/Twitter Sidebar Pin · v1.1 实现说明
+# X/Twitter Sidebar Pin · v1.3 实现说明
 
 配合主脚本 3.7 使用。设置独立存储；菜单：Tampermonkey → **侧栏固定设置**。
 
 若 3.7 里也开了「隐藏右侧栏」，建议关掉，改由本脚本负责，避免样式互相覆盖。
 
-设置项顺序：**隐藏主页 → 隐藏关注 → 隐藏发帖 → 隐藏右侧栏（含主栏宽度）→ 钉选书签**。保存后写 `GM_setValue` 并刷新页面。
+设置项顺序：**隐藏主页 → 隐藏关注 → 隐藏发帖 → 隐藏通话 → 隐藏右侧栏（含主栏宽度）→ 整体位置滑条 → 钉选书签**。保存后写 `GM_setValue` 并刷新页面。
 
 ---
 
@@ -24,7 +24,11 @@
 - **做法**：CSS 隐藏侧栏发帖按钮。
 - **选择器**：`a[data-testid="SideNav_NewTweet_Button"]`，以及 `href` 含 `/compose/post`、`/compose/tweet` 的链接。
 
-## 4. 隐藏右侧栏 + 主栏居中 / 防重叠
+## 4. 隐藏通话
+
+- **做法**：CSS + DOM。按 `aria-label`（Call / Calls / 通话 / 通話 / コール）、`href`（`/i/calls`、`call.x.com`）以及电话图标 SVG path 前缀匹配侧栏入口并隐藏。
+
+## 5. 隐藏右侧栏 + 主栏居中 / 防重叠
 
 这是相对 3.7 旧实现的主要修复（3.7 依赖易变的 `.r-*` / `.css-*` class，已失效）。
 
@@ -42,7 +46,11 @@
 - **聊天页例外**：路径为 `/i/chat`、`/messages` 时加 `html.x-pin-chat-page`，跳过隐藏右侧栏与主栏改布局。
 - **重算时机**：`resize`、`orientationchange`、`visualViewport` 的 resize/scroll、SPA 路由（劫持 `history.pushState` / `replaceState` + `popstate`）、以及 body 的 `MutationObserver`。
 
-## 5. 钉选书签
+## 6. 整体位置滑条
+
+- **做法**：用 CSS 变量 `--x-pin-shift` + `margin-left` 同步平移左侧 `header` 与主栏（避免 `transform` 破坏 sticky）。范围约 -400～+400px；拖动可即时预览，保存后持久化。
+
+## 7. 钉选书签
 
 窄侧栏上 X 常把书签收进「更多」；仅在侧栏**没有**原生书签入口时，才把书签图标固定到 X 标正下方。iPad 竖屏等已显示原生书签的布局不钉选，避免重复。
 
@@ -53,8 +61,9 @@
 - **原生书签**：侧栏里已有可见的原生书签时不插入钉选、也不隐藏原生入口；横竖屏切换后会重新判断。
 - **防抖**：插入过程用 `bookmarksInserting` 标志，避免 Observer 循环重插。
 
-## 6. 设置面板与多语言
+## 8. 设置面板与多语言
 
-- 自建浮层 `#xSidebarPinSettingsPanel`，通过 `GM_registerMenuCommand` 打开。
+- 自建浮层 `#xSidebarPinSettingsPanel`，通过 `GM_registerMenuCommand` 打开；按可视视口限制高度，中间区域可滚动。
+- 运行时补丁 Clean menu 的 `#settingsPanel`（中间可滚、底部保存按钮常显），不改 Clean menu 脚本本身。
 - 文案按 `navigator.language` 选 en / zh-CN / zh-TW / ja。
 - 「主栏宽度」仅在开启「隐藏右侧栏」时可编辑。

@@ -3,11 +3,11 @@
 // @name:zh-CN   X/Twitter 侧栏固定增强
 // @name:zh-TW   X/Twitter 側欄固定增強
 // @name:ja      X/Twitter サイドバー固定
-// @version      1.2
-// @description  Hide Home / Follow / Post / Call / Right column; pin Bookmarks below X
-// @description:zh-CN 隐藏主页、推荐关注、发帖按钮、通话按钮、右侧栏；钉选书签到 X 标下
-// @description:zh-TW 隱藏主頁、推薦關注、發帖按鈕、通話按鈕、右側欄；釘選書籤到 X 標下
-// @description:ja    ホーム・おすすめフォロー・投稿・通話・右カラムを非表示；ブックマークを X 下に固定
+// @version      1.3
+// @description  Hide Home / Follow / Post / Call / Right column; pin Bookmarks; shift left+main; scrollable settings (incl. Clean menu)
+// @description:zh-CN 隐藏主页、关注、发帖、通话、右侧栏；钉选书签；整体左右移位；设置面板可滚动（含 Clean menu）
+// @description:zh-TW 隱藏主頁、關注、發帖、通話、右側欄；釘選書籤；整體左右移位；設定面板可捲動（含 Clean menu）
+// @description:ja    ホーム等を非表示；位置調整；設定パネルスクロール（Clean menu含む）
 // @license      MIT
 // @author       hanzhsun
 // @match        https://x.com/*
@@ -18,19 +18,22 @@
 // @grant        GM_getValue
 // @grant        GM_addStyle
 // @namespace    https://github.com/siderbar-cleaner/x-twitter-sidebar-pin
-// @downloadURL  file:///D:/GitHub/siderbar-cleaner/X-Twitter%20Sidebar%20Pin-1.1.user.js
-// @updateURL    file:///D:/GitHub/siderbar-cleaner/X-Twitter%20Sidebar%20Pin-1.1.user.js
+// @downloadURL  file:///D:/GitHub/siderbar-cleaner/X-Twitter%20Sidebar%20Pin.user.js
+// @updateURL    file:///D:/GitHub/siderbar-cleaner/X-Twitter%20Sidebar%20Pin.user.js
 // ==/UserScript==
 
 (function () {
     'use strict';
 
-    const SCRIPT_VERSION = '1.2';
+    const SCRIPT_VERSION = '1.3';
     const PANEL_ID = 'xSidebarPinSettingsPanel';
+    const CLEAN_MENU_PANEL_ID = 'settingsPanel';
     const BOOKMARKS_LINK_ID = 'x-clean-bookmarks-link';
     const BOOKMARKS_HREF = '/i/history';
     const CALL_ICON_PATH_PREFIX = 'M3 6.42383C3.00022 4.533 4.533 3.00022 6.42383 3';
     const CALL_ARIA_RE = /^(Call|Calls|通话|通話|コール)\b/i;
+    const LAYOUT_OFFSET_MIN = -400;
+    const LAYOUT_OFFSET_MAX = 400;
 
     const defaultSettings = {
         hideHome: true,
@@ -40,7 +43,14 @@
         pinBookmarksBelowX: true,
         hideRightColumn: true,
         cssWidth: 680,
+        layoutOffset: 0,
     };
+
+    function clampLayoutOffset(value) {
+        const n = Number(value);
+        if (!Number.isFinite(n)) return defaultSettings.layoutOffset;
+        return Math.max(LAYOUT_OFFSET_MIN, Math.min(LAYOUT_OFFSET_MAX, Math.round(n)));
+    }
 
     const settings = {
         hideHome: GM_getValue('hideHome', defaultSettings.hideHome),
@@ -56,6 +66,7 @@
             GM_getValue('fixZoomLayout', defaultSettings.hideRightColumn)
         ),
         cssWidth: GM_getValue('cssWidth', defaultSettings.cssWidth),
+        layoutOffset: clampLayoutOffset(GM_getValue('layoutOffset', defaultSettings.layoutOffset)),
     };
 
     const BOOKMARK_ICON_OUTLINE =
@@ -75,6 +86,8 @@
             hideRightColumn: 'Hide Right Column',
             pinBookmarksBelowX: 'Pin Bookmarks',
             cssWidth: 'Primary column width',
+            layoutOffset: 'Left + main position',
+            layoutOffsetHint: '← Left · Right →',
             bookmarks: 'Bookmarks',
             settings: 'Sidebar Pin Settings',
             saveRefresh: 'Save & refresh',
@@ -89,6 +102,8 @@
             hideRightColumn: '隱藏右側欄',
             pinBookmarksBelowX: '釘選書籤',
             cssWidth: '主欄寬度',
+            layoutOffset: '左側欄 + 主欄位置',
+            layoutOffsetHint: '← 左移 · 右移 →',
             bookmarks: '書籤',
             settings: '側欄固定設定',
             saveRefresh: '保存並刷新',
@@ -103,6 +118,8 @@
             hideRightColumn: '隐藏右侧栏',
             pinBookmarksBelowX: '钉选书签',
             cssWidth: '主栏宽度',
+            layoutOffset: '左侧栏 + 主栏位置',
+            layoutOffsetHint: '← 左移 · 右移 →',
             bookmarks: '书签',
             settings: '侧栏固定设置',
             saveRefresh: '保存并刷新',
@@ -117,6 +134,8 @@
             hideRightColumn: '右カラムを非表示',
             pinBookmarksBelowX: 'ブックマークを固定',
             cssWidth: 'メイン欄の幅',
+            layoutOffset: '左+メインの位置',
+            layoutOffsetHint: '← 左 · 右 →',
             bookmarks: 'ブックマーク',
             settings: 'サイドバー固定設定',
             saveRefresh: '保存して更新',
@@ -172,6 +191,16 @@
                                 <span class="xpin-width-unit">px</span>
                             </div>
                         </div>
+                        <div class="xpin-offset-block">
+                            <div class="xpin-offset-head">
+                                <span class="xpin-label">${currentLanguage.layoutOffset}</span>
+                                <span class="xpin-offset-value" id="xpinLayoutOffsetValue">${settings.layoutOffset}px</span>
+                            </div>
+                            <input type="range" id="xpinLayoutOffset" class="xpin-range"
+                                min="${LAYOUT_OFFSET_MIN}" max="${LAYOUT_OFFSET_MAX}" step="5"
+                                value="${settings.layoutOffset}">
+                            <div class="xpin-offset-hint">${currentLanguage.layoutOffsetHint}</div>
+                        </div>
                         <label class="xpin-toggle">
                             <input type="checkbox" id="xpinPinBookmarks" ${settings.pinBookmarksBelowX ? 'checked' : ''}>
                             <span class="xpin-slider"></span>
@@ -189,6 +218,8 @@
 
         const hideRightCheckbox = document.getElementById('xpinHideRight');
         const cssWidthInput = document.getElementById('xpinCssWidth');
+        const layoutOffsetInput = document.getElementById('xpinLayoutOffset');
+        const layoutOffsetValue = document.getElementById('xpinLayoutOffsetValue');
         const syncWidthState = () => {
             const on = hideRightCheckbox.checked;
             cssWidthInput.disabled = !on;
@@ -196,6 +227,18 @@
         };
         hideRightCheckbox.addEventListener('change', syncWidthState);
         syncWidthState();
+
+        const syncLayoutOffsetUi = (value) => {
+            const offset = clampLayoutOffset(value);
+            layoutOffsetInput.value = String(offset);
+            layoutOffsetValue.textContent = offset + 'px';
+            settings.layoutOffset = offset;
+            applyLayoutShift();
+            applyResponsivePrimaryLayout(true);
+        };
+        layoutOffsetInput.addEventListener('input', () => {
+            syncLayoutOffsetUi(layoutOffsetInput.value);
+        });
 
         document.getElementById('xpinSave').addEventListener('click', () => {
             settings.hideHome = document.getElementById('xpinHideHome').checked;
@@ -205,6 +248,7 @@
             settings.pinBookmarksBelowX = document.getElementById('xpinPinBookmarks').checked;
             settings.hideRightColumn = document.getElementById('xpinHideRight').checked;
             settings.cssWidth = parseInt(document.getElementById('xpinCssWidth').value, 10) || 680;
+            settings.layoutOffset = clampLayoutOffset(document.getElementById('xpinLayoutOffset').value);
 
             GM_setValue('hideHome', settings.hideHome);
             GM_setValue('hideFollow', settings.hideFollow);
@@ -213,6 +257,7 @@
             GM_setValue('pinBookmarksBelowX', settings.pinBookmarksBelowX);
             GM_setValue('hideRightColumn', settings.hideRightColumn);
             GM_setValue('cssWidth', settings.cssWidth);
+            GM_setValue('layoutOffset', settings.layoutOffset);
             location.reload();
         });
         document.getElementById('xpinClose').addEventListener('click', () => {
@@ -220,10 +265,147 @@
         });
     }
 
+    function isOverlayPanelVisible(el) {
+        if (!el || !el.isConnected) return false;
+        if (el.style.display === 'none') return false;
+        if (el.style.display && el.style.display !== '') return true;
+        try {
+            return getComputedStyle(el).display !== 'none';
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function openSettingsPanel() {
+        const panel = document.getElementById(PANEL_ID);
+        if (!panel) return;
+        panel.style.display = 'flex';
+        requestAnimationFrame(() => fitOverlayPanelToViewport(panel, 440));
+    }
+
+    function fitOverlayPanelToViewport(panel, preferredWidth) {
+        const el = panel;
+        if (!el || !isOverlayPanelVisible(el)) {
+            if (el) el.removeAttribute('data-x-pin-open');
+            return;
+        }
+        const vv = window.visualViewport;
+        const viewH = Math.floor((vv && vv.height > 0 ? vv.height : window.innerHeight) || 0);
+        const viewW = Math.floor((vv && vv.width > 0 ? vv.width : window.innerWidth) || 0);
+        const maxH = Math.max(220, viewH - 24);
+        const maxW = Math.max(280, viewW - 24);
+        const widthCap = preferredWidth || (el.id === CLEAN_MENU_PANEL_ID ? 800 : 440);
+
+        if (el.style.display === 'block') el.style.display = 'flex';
+        el.style.flexDirection = 'column';
+        el.style.boxSizing = 'border-box';
+        el.style.overflow = 'hidden';
+        el.style.maxHeight = maxH + 'px';
+        el.style.height = 'auto';
+        el.style.width = Math.min(widthCap, maxW) + 'px';
+        el.style.maxWidth = maxW + 'px';
+        el.setAttribute('data-x-pin-open', '1');
+
+        if (vv) {
+            const top = Math.round((vv.offsetTop || 0) + viewH / 2);
+            const left = Math.round((vv.offsetLeft || 0) + viewW / 2);
+            el.style.top = top + 'px';
+            el.style.left = left + 'px';
+            el.style.transform = 'translate(-50%, -50%)';
+        } else {
+            el.style.top = '50%';
+            el.style.left = '50%';
+            el.style.transform = 'translate(-50%, -50%)';
+        }
+    }
+
+    function fitSettingsPanelToViewport(panel) {
+        if (panel) {
+            fitOverlayPanelToViewport(panel, panel.id === CLEAN_MENU_PANEL_ID ? 800 : 440);
+            return;
+        }
+        const own = document.getElementById(PANEL_ID);
+        if (own) fitOverlayPanelToViewport(own, 440);
+        const clean = document.getElementById(CLEAN_MENU_PANEL_ID);
+        if (clean) fitOverlayPanelToViewport(clean, 800);
+    }
+
+    function ensureCleanMenuPanelScrollable(panel) {
+        if (!panel || panel.getAttribute('data-x-pin-scroll-fix') === '1') return;
+        const content = panel.querySelector('#settingsPanelContent') || panel;
+        const header = content.querySelector('.settings-header');
+        const buttons = content.querySelector('.buttons-container');
+        if (!header || !buttons || !buttons.parentElement) {
+            content.style.overflowY = 'auto';
+            content.style.minHeight = '0';
+            content.style.maxHeight = '100%';
+            panel.setAttribute('data-x-pin-scroll-fix', '1');
+            return;
+        }
+        if (content.querySelector('[data-x-pin-clean-scroll="1"]')) {
+            panel.setAttribute('data-x-pin-scroll-fix', '1');
+            return;
+        }
+        const scroll = document.createElement('div');
+        scroll.className = 'x-pin-clean-scroll';
+        scroll.setAttribute('data-x-pin-clean-scroll', '1');
+        let node = header.nextSibling;
+        while (node && node !== buttons) {
+            const next = node.nextSibling;
+            scroll.appendChild(node);
+            node = next;
+        }
+        header.after(scroll);
+        panel.setAttribute('data-x-pin-scroll-fix', '1');
+    }
+
+    function patchCleanMenuSettingsPanel() {
+        const panel = document.getElementById(CLEAN_MENU_PANEL_ID);
+        if (!panel) return;
+        ensureCleanMenuPanelScrollable(panel);
+        if (isOverlayPanelVisible(panel)) fitOverlayPanelToViewport(panel, 800);
+        else panel.removeAttribute('data-x-pin-open');
+    }
+
+    function watchCleanMenuSettingsPanel() {
+        const bind = (panel) => {
+            if (!panel || panel.getAttribute('data-x-pin-watch') === '1') return;
+            panel.setAttribute('data-x-pin-watch', '1');
+            ensureCleanMenuPanelScrollable(panel);
+            patchCleanMenuSettingsPanel();
+            const mo = new MutationObserver(() => {
+                ensureCleanMenuPanelScrollable(panel);
+                if (isOverlayPanelVisible(panel)) {
+                    requestAnimationFrame(() => fitOverlayPanelToViewport(panel, 800));
+                } else {
+                    panel.removeAttribute('data-x-pin-open');
+                }
+            });
+            mo.observe(panel, { attributes: true, attributeFilter: ['style', 'class'] });
+        };
+
+        const existing = document.getElementById(CLEAN_MENU_PANEL_ID);
+        if (existing) {
+            bind(existing);
+            return;
+        }
+
+        const rootMo = new MutationObserver(() => {
+            const panel = document.getElementById(CLEAN_MENU_PANEL_ID);
+            if (!panel) return;
+            bind(panel);
+            rootMo.disconnect();
+        });
+        const start = () => rootMo.observe(document.body, { childList: true, subtree: true });
+        if (document.body) start();
+        else document.addEventListener('DOMContentLoaded', start, { once: true });
+    }
+
     GM_addStyle(`
         #${PANEL_ID} {
             width: min(92vw, 440px);
-            max-height: min(90vh, 100dvh - 24px);
+            max-width: calc(100vw - 24px);
+            max-height: min(90vh, calc(100dvh - 24px), calc(100svh - 24px));
             position: fixed;
             top: 50%;
             left: 50%;
@@ -231,6 +413,8 @@
             background: #fff;
             z-index: 10001;
             display: none;
+            flex-direction: column;
+            box-sizing: border-box;
             box-shadow: 0 8px 30px rgba(0,0,0,0.12);
             border-radius: 16px;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -239,7 +423,10 @@
         #${PANEL_ID} .xpin-panel-content {
             display: flex;
             flex-direction: column;
-            max-height: min(90vh, 100dvh - 24px);
+            flex: 1 1 auto;
+            min-height: 0;
+            max-height: inherit;
+            overflow: hidden;
         }
         #${PANEL_ID} .xpin-header {
             display: flex;
@@ -266,9 +453,12 @@
         #${PANEL_ID} .xpin-scroll {
             flex: 1 1 auto;
             min-height: 0;
+            overflow-x: hidden;
             overflow-y: auto;
+            overscroll-behavior: contain;
             padding: 8px 20px 4px;
             -webkit-overflow-scrolling: touch;
+            scrollbar-gutter: stable;
         }
         #${PANEL_ID} .xpin-toggle {
             display: flex;
@@ -339,6 +529,35 @@
             color: #536471;
             pointer-events: none;
         }
+        #${PANEL_ID} .xpin-offset-block {
+            margin: 8px 0 16px;
+            padding: 12px 0 4px;
+        }
+        #${PANEL_ID} .xpin-offset-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 10px;
+        }
+        #${PANEL_ID} .xpin-offset-value {
+            font-size: 14px;
+            font-variant-numeric: tabular-nums;
+            color: #536471;
+            flex-shrink: 0;
+        }
+        #${PANEL_ID} .xpin-range {
+            width: 100%;
+            margin: 0;
+            accent-color: #1d9bf0;
+            cursor: pointer;
+        }
+        #${PANEL_ID} .xpin-offset-hint {
+            margin-top: 6px;
+            font-size: 12px;
+            color: #536471;
+            text-align: center;
+        }
         #${PANEL_ID} .xpin-buttons {
             display: flex;
             justify-content: center;
@@ -359,15 +578,58 @@
         }
         #${PANEL_ID} .xpin-btn-primary { color: #fff; background: #1d9bf0; }
         #${PANEL_ID} .xpin-btn-secondary { color: #0f1419; background: #e6e7e7; }
+
+        /* 用 margin 移位，避免 transform 破坏侧栏 sticky/fixed */
+        html.x-pin-shift header[role="banner"] {
+            margin-left: var(--x-pin-shift, 0px) !important;
+        }
+        html.x-pin-shift:not(.x-pin-layout):not(.x-pin-chat-page) div[data-testid="primaryColumn"] {
+            margin-left: var(--x-pin-shift, 0px) !important;
+        }
+
+        /* Clean menu settings panel: keep Save reachable under page zoom */
+        #${CLEAN_MENU_PANEL_ID} {
+            max-width: min(800px, calc(100vw - 24px)) !important;
+            max-height: min(90vh, calc(100dvh - 24px), calc(100svh - 24px)) !important;
+            box-sizing: border-box !important;
+            overflow: hidden !important;
+            flex-direction: column !important;
+        }
+        #${CLEAN_MENU_PANEL_ID}[data-x-pin-open="1"] {
+            display: flex !important;
+        }
+        #${CLEAN_MENU_PANEL_ID} #settingsPanelContent {
+            display: flex !important;
+            flex-direction: column !important;
+            flex: 1 1 auto !important;
+            min-height: 0 !important;
+            max-height: 100% !important;
+            width: 100% !important;
+            overflow: hidden !important;
+            box-sizing: border-box !important;
+        }
+        #${CLEAN_MENU_PANEL_ID} .settings-header,
+        #${CLEAN_MENU_PANEL_ID} .buttons-container {
+            flex-shrink: 0 !important;
+            background: #fff !important;
+        }
+        #${CLEAN_MENU_PANEL_ID} .x-pin-clean-scroll,
+        #${CLEAN_MENU_PANEL_ID} [data-x-pin-clean-scroll="1"] {
+            flex: 1 1 auto !important;
+            min-height: 0 !important;
+            overflow-x: hidden !important;
+            overflow-y: auto !important;
+            overscroll-behavior: contain !important;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-gutter: stable;
+        }
     `);
 
     createSettingsPanel();
+    watchCleanMenuSettingsPanel();
     console.info('[x-sidebar-pin] v' + SCRIPT_VERSION);
 
-    GM_registerMenuCommand(currentLanguage.settings, () => {
-        const panel = document.getElementById(PANEL_ID);
-        if (panel) panel.style.display = 'block';
-    });
+    GM_registerMenuCommand(currentLanguage.settings, openSettingsPanel);
 
     function findBrandXLink(header) {
         const byLabel = header.querySelector('a[aria-label="X"]');
@@ -654,7 +916,9 @@
         const header = document.querySelector('header[role="banner"]');
         if (!header) return 88;
         const nav = header.querySelector('nav') || header;
-        const right = Math.round(nav.getBoundingClientRect().right);
+        // margin-left 移位会计入 getBoundingClientRect，布局计算时去掉整体偏移
+        const shift = settings.layoutOffset || 0;
+        const right = Math.round(nav.getBoundingClientRect().right) - shift;
         if (right >= 40 && right <= 420) return right;
         const width = Math.round(header.getBoundingClientRect().width);
         return width >= 40 && width <= 420 ? width : 88;
@@ -681,6 +945,19 @@
             path === '/messages' ||
             path.startsWith('/messages/')
         );
+    }
+
+    function applyLayoutShift() {
+        const root = document.documentElement;
+        const shift = clampLayoutOffset(settings.layoutOffset);
+        settings.layoutOffset = shift;
+        if (!shift || isChatPage()) {
+            root.classList.remove('x-pin-shift');
+            root.style.removeProperty('--x-pin-shift');
+            return;
+        }
+        root.style.setProperty('--x-pin-shift', shift + 'px');
+        root.classList.add('x-pin-shift');
     }
 
     let lastLayout = { w: NaN, ml: NaN };
@@ -855,7 +1132,7 @@
                 min-width: 0 !important;
                 flex: 0 0 var(--x-pin-col-w, 680px) !important;
                 flex-basis: var(--x-pin-col-w, 680px) !important;
-                margin-left: var(--x-pin-col-ml, 0px) !important;
+                margin-left: calc(var(--x-pin-col-ml, 0px) + var(--x-pin-shift, 0px)) !important;
                 margin-right: 0 !important;
             }
 
@@ -880,7 +1157,9 @@
         ensurePinnedBookmarks();
         hideSidebarFollow();
         hideSidebarCall();
+        applyLayoutShift();
         applyResponsivePrimaryLayout();
+        fitSettingsPanelToViewport();
     }
 
     const originalPushState = history.pushState;
@@ -913,7 +1192,11 @@
         window.visualViewport.addEventListener('resize', onResize);
         window.visualViewport.addEventListener('scroll', () => {
             clearTimeout(onResize._layoutOnly);
-            onResize._layoutOnly = setTimeout(applyResponsivePrimaryLayout, 100);
+            onResize._layoutOnly = setTimeout(() => {
+                applyLayoutShift();
+                applyResponsivePrimaryLayout();
+                fitSettingsPanelToViewport();
+            }, 100);
         });
     }
 
