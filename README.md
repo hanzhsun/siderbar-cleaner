@@ -22,7 +22,7 @@
 - 整体位置滑条：左右平移「左侧栏 + 主栏」（`margin-left`，不破坏侧栏 sticky）
 - 设置面板在页面缩放后可滚动；并对 Clean menu 的 `#settingsPanel` 做视口适配补丁（不改 Clean menu 脚本）
 - iPad / 捏合缩放：按可见视口（`visualViewport`）计算宽度与位置
-- **1.4**：兼容新版 x-web（无 `data-testid` / 无 `header[role=banner]`，改为 `main`/`aside` + 左侧 sticky 栏），并保留旧布局回退；Hide Home 不误伤整栏与顶部 X 标
+- **1.4**：兼容新版 x-web（无 `data-testid` / 无 `header[role=banner]`，改为 `main`/`aside` + 左侧 sticky 栏），并保留旧布局回退；Hide Home 不误伤整栏与顶部 X 标；钉选书签按带 X 标的左栏插入
 - 脚本：`X-Twitter Sidebar Pin.user.js`
 - 版本：**1.4**
 - 菜单：Tampermonkey → **侧栏固定设置**

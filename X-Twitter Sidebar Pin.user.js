@@ -53,24 +53,38 @@
         return !!document.querySelector('div:has(> main):has(> aside)');
     }
 
+    function hasBrandLogo(root) {
+        if (!root || !root.querySelector) return false;
+        return !!(
+            root.querySelector('a[aria-label="X"]') ||
+            root.querySelector('[data-icon="icon-logo-x"]') ||
+            root.querySelector('a:has([data-icon="icon-logo-x"])')
+        );
+    }
+
     function findLeftNav() {
         const header = document.querySelector('header[role="banner"]');
         if (header && isElementShown(header)) return header;
 
+        // 必须优先找「带 X 标」的那根左栏。发帖按钮所在的 .sticky 可能不含 logo，
+        // 先命中它会导致 findBrandXLink 失败、钉选书签直接 return。
+        const stickies = [...document.querySelectorAll('div.sticky')].filter(isElementShown);
+        const byLogo = stickies.find(hasBrandLogo);
+        if (byLogo) return byLogo;
+
+        const byExpanded = stickies.find((el) =>
+            (el.className || '').toString().includes('--x-sidebar-expanded')
+        );
+        if (byExpanded) return byExpanded;
+
         const compose = document.getElementById('sidebar-compose-post');
         if (compose) {
-            const sticky = compose.closest('.sticky');
-            if (sticky) return sticky;
+            let node = compose.parentElement;
+            for (let i = 0; node && i < 8; i += 1) {
+                if (hasBrandLogo(node) && isElementShown(node)) return node;
+                node = node.parentElement;
+            }
         }
-
-        const stickyRail = [...document.querySelectorAll('div.sticky')].find((el) => {
-            const cls = (el.className || '').toString();
-            return (
-                cls.includes('--x-sidebar-expanded') ||
-                !!el.querySelector('a[aria-label="X"] [data-icon="icon-logo-x"], a[aria-label="X"] svg')
-            );
-        });
-        if (stickyRail && isElementShown(stickyRail)) return stickyRail;
 
         const home =
             document.querySelector('nav > a[href="/home"]') ||
@@ -82,6 +96,13 @@
                 home.closest('nav')?.parentElement ||
                 null
             );
+        }
+
+        const brand =
+            document.querySelector('a[aria-label="X"]') ||
+            document.querySelector('a:has([data-icon="icon-logo-x"])');
+        if (brand) {
+            return brand.closest('.sticky') || brand.closest('header') || brand.parentElement;
         }
         return null;
     }
@@ -721,10 +742,14 @@
     }
 
     function setBookmarkIcon(link, filled) {
-        const path = link.querySelector('svg path');
-        if (!path) return;
+        const icon = filled ? 'icon-bookmark-fill' : 'icon-bookmark';
         const d = filled ? BOOKMARK_ICON_FILLED : BOOKMARK_ICON_OUTLINE;
-        if (path.getAttribute('d') !== d) path.setAttribute('d', d);
+        // 新版导航项常有 outline/fill 两套 svg，并且按 data-icon 绘制
+        link.querySelectorAll('svg').forEach((svg) => {
+            svg.setAttribute('data-icon', icon);
+            const path = svg.querySelector('path');
+            if (path && path.getAttribute('d') !== d) path.setAttribute('d', d);
+        });
     }
 
     function isBookmarksPath(pathname) {
@@ -774,6 +799,11 @@
     }
 
     function navigateInApp(path) {
+        if (isBookmarksPath(location.pathname) && (path === BOOKMARKS_HREF || path === '/i/bookmarks')) {
+            return;
+        }
+
+        // 优先点原生入口（含被我们 display:none 的 History），SPA 路由最稳
         const native = document.querySelector(
             'a[href*="/i/history"]:not(#' + BOOKMARKS_LINK_ID + '):not([data-x-pin-bookmarks="1"]), a[href*="/i/bookmarks"]:not(#' + BOOKMARKS_LINK_ID + '):not([data-x-pin-bookmarks="1"])'
         );
@@ -781,9 +811,18 @@
             native.click();
             return;
         }
+
+        try {
+            const url = new URL(path, location.origin);
+            window.history.pushState({}, '', url.pathname + url.search + url.hash);
+            window.dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
+        } catch (_) {
+            /* ignore */
+        }
+
         const a = document.createElement('a');
         a.href = path;
-        a.style.display = 'none';
+        a.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;pointer-events:none;';
         (findLeftNav() || document.body).appendChild(a);
         a.click();
         a.remove();
@@ -791,13 +830,64 @@
 
     function applyBookmarksBrandContent(link, styleHref) {
         link.id = BOOKMARKS_LINK_ID;
+        // href 故意不用 /i/history，避免 X 按路径套侧栏布局样式
         link.setAttribute('href', styleHref || '/home');
         link.setAttribute('aria-label', currentLanguage.bookmarks);
         link.setAttribute('role', 'link');
         link.setAttribute('data-x-pin-bookmarks', '1');
         link.removeAttribute('data-testid');
+        link.removeAttribute('aria-current');
         bindBookmarksNavigation(link);
         updateBookmarksActiveState(link);
+    }
+
+    function findSidebarNav(left) {
+        const root = left || document;
+        const direct = [...root.querySelectorAll('nav')].find((nav) =>
+            nav.querySelector(
+                ':scope > a[href="/home"], :scope > a[href="/explore"], :scope > a[href="/notifications"], :scope > a[href="/i/chat"]'
+            )
+        );
+        if (direct) return direct;
+
+        const link = document.querySelector(
+            'nav > a[href="/home"], nav > a[href="/explore"], nav > a[href="/notifications"]'
+        );
+        return link ? link.parentElement : null;
+    }
+
+    function findNavItemTemplate(nav, brand) {
+        if (nav) {
+            return (
+                nav.querySelector(':scope > a[href="/explore"]') ||
+                nav.querySelector(':scope > a[href="/home"]') ||
+                nav.querySelector(':scope > a[href="/notifications"]') ||
+                [...nav.children].find((el) => el.tagName === 'A' && el.id !== BOOKMARKS_LINK_ID) ||
+                null
+            );
+        }
+        return brand;
+    }
+
+    function placePinnedBookmarksLink(link, nav, brand) {
+        if (nav) {
+            const firstReal = [...nav.children].find(
+                (el) => el.tagName === 'A' && el.id !== BOOKMARKS_LINK_ID
+            );
+            if (firstReal) {
+                if (link.nextElementSibling !== firstReal || link.parentElement !== nav) {
+                    nav.insertBefore(link, firstReal);
+                }
+            } else if (link.parentElement !== nav) {
+                nav.appendChild(link);
+            }
+            return;
+        }
+        if (brand && link.parentElement !== brand.parentElement) {
+            brand.after(link);
+        } else if (brand && brand.nextElementSibling !== link) {
+            brand.after(link);
+        }
     }
 
     function isPinnedBookmarksEl(el) {
@@ -819,12 +909,6 @@
         );
     }
 
-    function isOnscreenVisible(el) {
-        if (!el || !el.isConnected) return false;
-        const rect = el.getBoundingClientRect();
-        return rect.width >= 8 && rect.height >= 8;
-    }
-
     function isInsideOverlayMenu(el) {
         return !!(
             el &&
@@ -836,30 +920,35 @@
         const found = new Set();
         const add = (el) => {
             if (!el || isPinnedBookmarksEl(el) || isInsideOverlayMenu(el)) return;
-            found.add(el);
+            const row =
+                el.closest('a, button, [role="link"], [role="button"], [role="tab"]') || el;
+            if (isPinnedBookmarksEl(row)) return;
+            found.add(row);
         };
 
-        header.querySelectorAll(
-            'a[href*="bookmarks"], a[href*="/i/history"], [href*="/i/bookmarks"], [href*="/i/history"], [data-testid="AppTabBar_Bookmarks_Link"], [data-testid="AppTabBar_History_Link"], a:has([data-icon="icon-bookmark"]), a:has([data-icon="icon-bookmark-fill"])'
+        // 只扫主导航，避免把 More 菜单里藏着的 History 误判成「已显示」
+        const scope = header.querySelector('nav') || header;
+        scope.querySelectorAll(
+            'a[href="/i/history"], a[href^="/i/history?"], a[href="/i/bookmarks"], a[href^="/i/bookmarks?"], a[href^="/i/bookmarks/"], [data-testid="AppTabBar_Bookmarks_Link"], [data-testid="AppTabBar_History_Link"], a:has([data-icon="icon-bookmark"]), a:has([data-icon="icon-bookmark-fill"]), a:has([data-icon="icon-history"])'
         ).forEach(add);
 
-        header.querySelectorAll('[aria-label]').forEach((el) => {
+        scope.querySelectorAll('a[aria-label], button[aria-label], [role="link"][aria-label]').forEach((el) => {
             if (BOOKMARK_ARIA_RE.test((el.getAttribute('aria-label') || '').trim())) add(el);
         });
 
-        header.querySelectorAll('svg path').forEach((path) => {
+        scope.querySelectorAll('svg path').forEach((path) => {
             if (!isBookmarkIconPath(path.getAttribute('d'))) return;
-            add(path.closest('a, button, [role="link"], [role="button"], [role="tab"]') || path);
+            add(path);
         });
 
         return found;
     }
 
-    function hasVisibleNativeSidebarBookmarks(header) {
-        for (const el of collectNativeBookmarkEls(header)) {
-            if (isOnscreenVisible(el)) return true;
-        }
-        return false;
+    function hideNativeSidebarBookmarks(left) {
+        collectNativeBookmarkEls(left).forEach((el) => {
+            el.style.setProperty('display', 'none', 'important');
+            el.setAttribute('data-x-pin-hide-native-bookmarks', '1');
+        });
     }
 
     function removeInjectedBookmarks(root) {
@@ -876,34 +965,54 @@
 
         if (!settings.pinBookmarksBelowX) {
             removeInjectedBookmarks();
+            document.querySelectorAll('[data-x-pin-hide-native-bookmarks="1"]').forEach((el) => {
+                el.style.removeProperty('display');
+                el.removeAttribute('data-x-pin-hide-native-bookmarks');
+            });
             return;
         }
 
-        const left = markLeftNav(findLeftNav());
-        if (!left) return;
+        let left = markLeftNav(findLeftNav());
+        let brand = findBrandXLink(left);
 
-        if (hasVisibleNativeSidebarBookmarks(left)) {
-            removeInjectedBookmarks(left);
-            return;
+        if (!brand || !brand.parentElement) {
+            const fallbackBrand =
+                document.querySelector('a[aria-label="X"]:not(#' + BOOKMARKS_LINK_ID + ')') ||
+                document.querySelector(
+                    'a:has([data-icon="icon-logo-x"]):not(#' + BOOKMARKS_LINK_ID + ')'
+                );
+            if (fallbackBrand && fallbackBrand.parentElement) {
+                brand = fallbackBrand;
+                left = markLeftNav(
+                    brand.closest('.sticky') ||
+                        brand.closest('header[role="banner"]') ||
+                        brand.parentElement
+                );
+            }
         }
 
-        const brand = findBrandXLink(left);
-        if (!brand || !brand.parentElement) return;
+        const nav = findSidebarNav(left);
+        const template = findNavItemTemplate(nav, brand);
+        if (!template || !template.parentElement) return;
 
-        const styleHref = brand.getAttribute('href') || '/home';
-        let existing = left.querySelector('#' + BOOKMARKS_LINK_ID);
+        // 插进 nav 作为第一项（X 标在 nav 外；brand.after 会被 React 清掉）
+        hideNativeSidebarBookmarks(left);
 
-        if (existing && brand.nextElementSibling === existing) {
+        const styleHref = (brand && brand.getAttribute('href')) || '/home';
+        const existing = document.getElementById(BOOKMARKS_LINK_ID);
+
+        if (existing && existing.isConnected) {
             applyBookmarksBrandContent(existing, styleHref);
+            placePinnedBookmarksLink(existing, nav, brand);
             return;
         }
 
         bookmarksInserting = true;
         try {
             removeInjectedBookmarks(left);
-            const link = brand.cloneNode(true);
+            const link = template.cloneNode(true);
             applyBookmarksBrandContent(link, styleHref);
-            brand.after(link);
+            placePinnedBookmarksLink(link, nav, brand);
         } finally {
             bookmarksInserting = false;
         }

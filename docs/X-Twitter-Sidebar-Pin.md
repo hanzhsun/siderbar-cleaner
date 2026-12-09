@@ -67,14 +67,14 @@
 
 ## 7. 钉选书签
 
-窄侧栏上 X 常把书签收进「更多」；仅在侧栏**没有**原生书签入口时，才把书签图标固定到 X 标正下方。iPad 竖屏等已显示原生书签的布局不钉选，避免重复。
+开启后把书签入口固定到 X 标正下方（跳转 `/i/history`）。
 
-- **定位品牌链**：优先 `a[aria-label="X"]` / `a:has([data-icon="icon-logo-x"])`，否则在侧栏找非 `AppTabBar_Home` 的 `/` 或 `/home` 链接。
-- **插入方式**：`cloneNode` 品牌链，插在其 `after`；保留品牌链的 class / 结构，避免破坏 X 原有侧栏样式。
-- **图标**：把 SVG `path` 换成书签 outline / filled（当前页为 `/i/history` 或旧路径 `/i/bookmarks` 时用实心，并设 `aria-current="page"`）。
-- **跳转**：`href` **故意不用** `/i/history`（X 会按 href 套布局 CSS，易把侧栏撑乱）；点击时 `preventDefault`，再站内导航到 `/i/history`；Ctrl/⌘/中键新开标签。
-- **原生书签**：侧栏里已有可见的原生书签（含 `icon-bookmark`）时不插入钉选；横竖屏切换后会重新判断。
-- **防抖**：插入过程用 `bookmarksInserting` 标志，避免 Observer 循环重插。
+- **左栏定位**：优先带 X 标的 sticky 轨。
+- **插入位置**：新版 X 标在 `nav` **外面**；往 `brand.after` 插入会被 React 重渲染清掉。改为 **克隆 nav 里的探索/主页项**，`insertBefore` 成 `nav` 第一项（主页若被 Hide Home 藏起，视觉上就是 X → 书签 → 探索）。
+- **图标**：改所有 SVG 的 `path` + `data-icon`（`icon-bookmark` / `icon-bookmark-fill`）。
+- **跳转**：`href` 故意不用 `/i/history`；点击时 `preventDefault`，优先点原生链，否则 `pushState` + 兜底点击。
+- **原生入口**：侧栏若已有原生 History/Bookmarks 则隐藏，避免重复。
+- **防抖**：`bookmarksInserting` 避免 Observer 循环重插。
 
 ## 8. 设置面板与多语言
 
