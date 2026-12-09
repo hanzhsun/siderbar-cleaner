@@ -3,7 +3,7 @@
 // @name:ja      X/Twitter きれいなメニューとサイドバー（多言語対応）
 // @name:zh-TW   X/Twitter 乾淨的選單和側邊欄（支持多種語言）
 // @name:zh-CN   X/Twitter 干净的选单和侧边栏（支持多种语言）
-// @version      3.7
+// @version      4.0
 // @description  Hidden Menu,Grok,Premium subscription,Verified Orgs,other,Explore,Notifications,Messages,Communities,Bookmarks,Right Column, Muted Account Notices and Customizable Settings
 // @description:ja    清潔なメニュー、Grok、高度なサブスクリプション、認証済み組織、他の、探索、通知、メッセージ、コミュニティ、ブックマーク、右側カラム、ミュート通知、およびカスタム設定
 // @description:zh-TW 乾淨的 選單、Grok、高級訂閱、已認證組織、其他、探索、通知、訊息、社群、書籤、右側邊欄、靜音通知和可自訂設定
@@ -24,7 +24,20 @@
 
 (function() {
     'use strict';
-    const SCRIPT_VERSION = '3.7';
+    const SCRIPT_VERSION = '4.0';
+
+    const layoutDefaultsMigrationKey = 'layoutDefaultsMigration46';
+    if (!GM_getValue(layoutDefaultsMigrationKey, false)) {
+        const savedWidth = GM_getValue('cssWidth', null);
+        const savedLargerArea = GM_getValue('useLargerCSS', null);
+        if (savedWidth === null || Number(savedWidth) === 680) {
+            GM_setValue('cssWidth', 800);
+        }
+        if (savedLargerArea === null || savedLargerArea === false) {
+            GM_setValue('useLargerCSS', true);
+        }
+        GM_setValue(layoutDefaultsMigrationKey, true);
+    }
 
     const defaultSettings = {
         hideGrok: true,
@@ -41,8 +54,8 @@
         hideRightColumn: false,
         hideChatButton: false,
         hideCreatorsStudio: false,
-        useLargerCSS: false,
-        cssWidth: 680,
+        useLargerCSS: true,
+        cssWidth: 800,
         useCustomPadding: false,
         paddingWidth: 20,
     };
@@ -71,9 +84,9 @@
     const language = navigator.language || navigator.userLanguage;
     const languages = {
         'en': {
-            'hideGrok': 'Hide Grok',
+            'hideGrok': 'Hide Grok icon actions',
             'hidePremiumSignUp': 'Hide Premium Sign-up',
-            'hideSelectors': 'Hide Subscribe Message',
+            'hideSelectors': 'Hide Premium subscription card',
             'hideVerifiedOrgs': 'Hide Verified Orgs',
             'hideExplore': 'Hide Explore',
             'hideNotifications': 'Hide Notifications',
@@ -96,9 +109,9 @@
             'close': 'Close'
         },
         'zh-TW': {
-            'hideGrok': '隱藏 Grok',
+            'hideGrok': '隱藏 Grok 圖示操作',
             'hidePremiumSignUp': '隱藏 高級訂閱',
-            'hideSelectors': '隱藏 訂閱訊息',
+            'hideSelectors': '隱藏 Premium 訂閱卡片',
             'hideVerifiedOrgs': '隱藏 已認證組織',
             'hideExplore': '隱藏 探索',
             'hideNotifications': '隱藏 通知',
@@ -121,9 +134,9 @@
             'close': '關閉'
         },
         'zh-CN': {
-            'hideGrok': '隐藏 Grok',
+            'hideGrok': '隐藏 Grok 图标操作',
             'hidePremiumSignUp': '隐藏 高级订阅',
-            'hideSelectors': '隐藏 订阅消息',
+            'hideSelectors': '隐藏 Premium 订阅卡片',
             'hideVerifiedOrgs': '隐藏 已认证组织',
             'hideExplore': '隐藏 探索',
             'hideNotifications': '隐藏 通知',
@@ -146,9 +159,9 @@
             'close': '关闭'
         },
         'ja': {
-            'hideGrok': 'Grokを非表示',
+            'hideGrok': 'Grokアイコン付き操作を非表示',
             'hidePremiumSignUp': 'プレミアムサインアップを非表示',
-            'hideSelectors': 'サブスクライブメッセージを非表示',
+            'hideSelectors': 'Premium購読カードを非表示',
             'hideVerifiedOrgs': '認証済み組織を非表示',
             'hideExplore': '話題を検索を非表示',
             'hideNotifications': '通知を非表示',
@@ -174,7 +187,46 @@
 
     const currentLanguage = languages[language] || languages['en'];
 
+    let settingsUIMonitorInstalled = false;
+
+    function openSettingsPanel() {
+        ensureSettingsUI();
+        const panel = document.getElementById('settingsPanel');
+        if (panel) {
+            panel.style.display = 'block';
+            panel.style.visibility = 'visible';
+            panel.style.opacity = '1';
+        }
+    }
+
+    function ensureSettingsUI() {
+        if (!document.body) return;
+        if (!document.getElementById('settingsPanel')) {
+            try {
+                createSettingsPanel();
+            } catch (error) {
+                console.error('[X Clean] Could not create settings panel:', error);
+            }
+        }
+    }
+
+    function installSettingsUIMonitor() {
+        if (settingsUIMonitorInstalled) return;
+        if (!document.body) {
+            document.addEventListener('DOMContentLoaded', installSettingsUIMonitor, { once: true });
+            return;
+        }
+        settingsUIMonitorInstalled = true;
+        const observer = new MutationObserver(() => {
+            if (!document.getElementById('settingsPanel')) {
+                ensureSettingsUI();
+            }
+        });
+        observer.observe(document.body, { childList: true });
+    }
+
     function createSettingsPanel() {
+        if (!document.body || document.getElementById('settingsPanel')) return;
         const panel = document.createElement('div');
         panel.id = 'settingsPanel';
         panel.innerHTML = `
@@ -320,42 +372,15 @@
             document.getElementById('settingsPanel').style.display = 'none';
         });
 
-                const useLargerCSSCheckbox = document.getElementById('useLargerCSSCheckbox');
-        const useCustomPaddingCheckbox = document.getElementById('useCustomPaddingCheckbox');
-        const paddingWidthInput = document.getElementById('paddingWidthInput');
-
-        function updateCustomPaddingState() {
-            if (useLargerCSSCheckbox.checked) {
-                useCustomPaddingCheckbox.checked = false;
-                useCustomPaddingCheckbox.disabled = true;
-                paddingWidthInput.disabled = true;
-
-                useCustomPaddingCheckbox.closest('.toggle-switch').classList.add('disabled-setting');
-                paddingWidthInput.closest('.width-input-container').classList.add('disabled-setting');
-            } else {
-                useCustomPaddingCheckbox.disabled = false;
-                paddingWidthInput.disabled = false;
-
-                useCustomPaddingCheckbox.closest('.toggle-switch').classList.remove('disabled-setting');
-                paddingWidthInput.closest('.width-input-container').classList.remove('disabled-setting');
-            }
-        }
-
-        document.getElementById('hideRightColumnCheckbox').addEventListener('change', function() {
-            if (this.checked) {
-                useLargerCSSCheckbox.checked = true;
-            } else {
-                useLargerCSSCheckbox.checked = false;
-            }
-
-            updateCustomPaddingState();
+        const customWidthInput = document.getElementById('cssWidthInput');
+        const largerAreaToggle = document.getElementById('useLargerCSSCheckbox');
+        const hideRightColumnToggle = document.getElementById('hideRightColumnCheckbox');
+        customWidthInput.addEventListener('input', () => {
+            if (customWidthInput.value !== '') largerAreaToggle.checked = true;
         });
-
-        useLargerCSSCheckbox.addEventListener('change', function() {
-            updateCustomPaddingState();
+        hideRightColumnToggle.addEventListener('change', () => {
+            largerAreaToggle.checked = hideRightColumnToggle.checked;
         });
-
-        updateCustomPaddingState();
 
     }
 
@@ -375,15 +400,11 @@
         settings.hideChatButton = document.getElementById('hideChatButtonCheckbox').checked;
         settings.hideCreatorsStudio = document.getElementById('hideCreatorsStudioCheckbox').checked;
         settings.useLargerCSS = document.getElementById('useLargerCSSCheckbox').checked;
-        settings.cssWidth = parseInt(document.getElementById('cssWidthInput').value) || 680;
-
-        if (settings.useLargerCSS) {
-            settings.useCustomPadding = false;
-        } else {
-            settings.useCustomPadding = document.getElementById('useCustomPaddingCheckbox').checked;
-        }
-
-        settings.paddingWidth = parseInt(document.getElementById('paddingWidthInput').value) || 20;
+        const requestedWidth = Number.parseInt(document.getElementById('cssWidthInput').value, 10);
+        settings.cssWidth = Number.isFinite(requestedWidth) ? Math.max(400, Math.min(1200, requestedWidth)) : 800;
+        settings.useCustomPadding = document.getElementById('useCustomPaddingCheckbox').checked;
+        const requestedPadding = Number.parseInt(document.getElementById('paddingWidthInput').value, 10);
+        settings.paddingWidth = Number.isFinite(requestedPadding) ? Math.max(0, Math.min(100, requestedPadding)) : 20;
 
 
         GM_setValue('hideGrok', settings.hideGrok);
@@ -419,8 +440,10 @@
             background-color: #ffffff;
             border: none;
             padding: 0;
-            z-index: 10000;
+            z-index: 2147483646;
             display: none;
+            max-height: 85vh;
+            overflow-y: auto;
             box-shadow: 0 8px 30px rgba(0,0,0,0.12);
             border-radius: 16px;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -665,6 +688,9 @@
             border: 1px solid #cfd9de;
             border-radius: 9999px;
             font-size: 14px;
+            color: #0f1419 !important;
+            background-color: #ffffff !important;
+            caret-color: #0f1419 !important;
             transition: border-color 0.2s;
             text-align: center;
         }
@@ -693,13 +719,21 @@
             -moz-appearance: textfield;
         }
 
+
         @keyframes heartbeat {
             0%, 100% { transform: scale(1); }
             50% { transform: scale(1.2); }
         }
     `);
 
-        createSettingsPanel();
+        ensureSettingsUI();
+        installSettingsUIMonitor();
+        window.addEventListener('keydown', event => {
+            if (event.key === 'Escape') {
+                const panel = document.getElementById('settingsPanel');
+                if (panel) panel.style.display = 'none';
+            }
+        });
 
         function updatePageClassForLayout() {
         const path = location.pathname;
@@ -750,10 +784,9 @@
     watchUrlChangeForLayout();
 
 
-    GM_registerMenuCommand(currentLanguage.settings, () => {
-        const panel = document.getElementById('settingsPanel');
-        panel.style.display = 'block';
-    });
+    if (typeof GM_registerMenuCommand === 'function') {
+        GM_registerMenuCommand(currentLanguage.settings, openSettingsPanel);
+    }
 
     function addGlobalStyle(css) {
         var head, style;
@@ -768,78 +801,11 @@
     var cssRules = '';
 
     if (settings.hideSelectors) {
-        const observer = new MutationObserver(mutations => {
-            mutations.forEach(mutation => {
-                const elements = document.querySelectorAll('.css-175oi2r.r-1habvwh.r-eqz5dr.r-uaa2di.r-1mmae3n.r-3pj75a.r-bnwqim');
-                elements.forEach(element => {
-                    const parentDiv = element.closest('div');
-                    if (parentDiv) {
-                        parentDiv.remove();
-                    }
-                });
-
-                const additionalElements = document.querySelectorAll('.css-175oi2r.r-1habvwh.r-1ssbvtb.r-1mmae3n.r-3pj75a');
-                additionalElements.forEach(element => {
-                    const parentDiv = element.closest('div');
-                    if (parentDiv) {
-                        parentDiv.remove();
-                    }
-                });
-
-                const asideElements = document.querySelectorAll('aside.css-175oi2r.r-1habvwh.r-eqz5dr.r-uaa2di.r-w7s2jr.r-u9wvl5.r-bnwqim');
-                asideElements.forEach(element => {
-                    const parentDiv = element.closest('div');
-                    if (parentDiv) {
-                        parentDiv.remove();
-                    }
-                });
-
-                const asideElementsNew = document.querySelectorAll('aside.css-g5y9jx.r-1habvwh.r-eqz5dr.r-uaa2di.r-w7s2jr.r-u9wvl5.r-bnwqim');
-                asideElementsNew.forEach(element => {
-                    const parentDiv = element.closest('div');
-                    if (parentDiv) {
-                        parentDiv.remove();
-                    } else {
-                        element.remove();
-                    }
-                });
-
-                const superUpsellElements = document.querySelectorAll('div[data-testid="super-upsell-UpsellCardRenderProperties"]');
-                superUpsellElements.forEach(element => {
-                    const parentDiv = element.closest('div.css-175oi2r.r-1ifxtd0');
-                    if (parentDiv) {
-                        parentDiv.remove();
-                    } else {
-                        element.remove();
-                    }
-                });
-
-                const superUpsellContainers = document.querySelectorAll('div.css-175oi2r.r-1ifxtd0');
-                superUpsellContainers.forEach(container => {
-                    const hasSuperUpsell = container.querySelector('div[data-testid="super-upsell-UpsellCardRenderProperties"]');
-                    if (hasSuperUpsell) {
-                        container.remove();
-                    }
-                });
-
-                const verifiedUpsell = document.querySelectorAll('.css-175oi2r.r-yfoy6g.r-18bvks7.r-1867qdf.r-1phboty.r-rs99b7.r-1ifxtd0.r-1udh08x[data-testid="verified_profile_upsell"]');
-                verifiedUpsell.forEach(element => {
-                    const parentDiv = element.closest('div');
-                    if (parentDiv) {
-                        parentDiv.remove();
-                    } else {
-                        element.remove();
-                    }
-                });
-            });
-        });
-        observer.observe(document.body, { childList: true, subtree: true });
-
         GM_addStyle(`
-            .css-175oi2r.r-1xpp3t0 { display: none !important; }
-            .css-175oi2r.r-yfoy6g.r-18bvks7.r-1q9bdsx.r-rs99b7 { display: none !important; }
-            .css-175oi2r.r-1habvwh.r-1ssbvtb.r-1mmae3n.r-3pj75a { display: none !important; }
-
+            section:has(a[href^="/i/premium_sign_up"]) { display: none !important; }
+            a[href^="/i/premium_sign_up"] { display: none !important; }
+            [data-testid="super-upsell-UpsellCardRenderProperties"] { display: none !important; }
+            [data-testid="verified_profile_upsell"] { display: none !important; }
         `);
     }
 
@@ -848,61 +814,23 @@
         const targetGrokImageGenPathD = "M12.745 20.54l10.97-8.19c.539-.4 1.307-.244 1.564.38 1.349 3.288.746 7.241-1.938 9.955-2.683 2.714-6.417 3.31-9.83 1.954l-3.728 1.745c5.347 3.697 11.84 2.782 15.898-1.324 3.219-3.255 4.216-7.692 3.284-11.693l.008.009c-1.351-5.878.332-8.227 3.782-13.031L33 0l-4.54 4.59v-.014L12.743 20.544M10.48 22.531c-3.837-3.707-3.175-9.446.1-12.755 2.42-2.449 6.388-3.448 9.852-1.979l3.72-1.737c-.67-.49-1.53-1.017-2.515-1.387-4.455-1.854-9.789-.931-13.41 2.728-3.483 3.523-4.579 8.94-2.697 13.561 1.405 3.454-.899 5.898-3.22 8.364C1.49 30.2.666 31.074 0 32l10.478-9.466";
         const targetGrokNewPathD = "M12.745 20.54l10.97-8.19c.539-.4 1.307-.244 1.564.38 1.349 3.288.746 7.241-1.938 9.955-2.683 2.714-6.417 3.31-9.83 1.954l-3.728 1.745c5.347 3.697 11.84 2.782 15.898-1.324 3.219-3.255 4.216-7.692 3.284-11.693l.008.009c-1.351-5.878.332-8.227 3.782-13.031L33 0l-4.54 4.59v-.014L12.743 20.544m-2.263 1.987c-3.837-3.707-3.175-9.446.1-12.755 2.42-2.449 6.388-3.448 9.852-1.979l3.72-1.737c-.67-.49-1.53-1.017-2.515-1.387-4.455-1.854-9.789-.931-13.41 2.728-3.483 3.523-4.579 8.94-2.697 13.561 1.405 3.454-.899 5.898-3.22 8.364C1.49 30.2.666 31.074 0 32l10.478-9.466";
 
-        const isTranslateButtonContainer = (svgElement) => {
-            const wrapper = svgElement.closest('div[dir]');
-            if (!wrapper) return false;
-
-            const hasInlineActionButton = wrapper.querySelector('button[role="button"][type="button"]');
-            const hasGrokLink = wrapper.querySelector('a[href="/i/grok"], a[href^="/i/grok?"]');
-            const hasGrokDataTestId = wrapper.querySelector('[data-testid="grokImgGen"]');
-            return Boolean(hasInlineActionButton) && !hasGrokLink && !hasGrokDataTestId;
-        };
-
-        const removeGrokNodes = () => {
-            const svgs = document.querySelectorAll('svg[aria-hidden="true"].r-4qtqp9');
-            svgs.forEach(svg => {
-                const path = svg.querySelector('path');
-                if (!path) return;
-                const pathD = path.getAttribute('d');
-                const isGrokIcon = pathD === targetPathD || pathD === targetGrokNewPathD || pathD === targetGrokImageGenPathD;
-                if (!isGrokIcon) return;
-
-                if (isTranslateButtonContainer(svg)) {
-                    return;
-                }
-
-                const container = svg.closest('button') || svg.closest('a') || svg.closest('div');
-                if (container) {
-                    container.remove();
-                }
-            });
-
-            const grokLinks = document.querySelectorAll('a[href="/i/grok"], a[href^="/i/grok?"]');
-            grokLinks.forEach(link => {
-                const container = link.closest('li') || link.closest('div[data-testid="cellInnerDiv"]') || link;
-                container.remove();
-            });
-
-            const grokImgGenButtons = document.querySelectorAll('button[data-testid="grokImgGen"]');
-            grokImgGenButtons.forEach(button => {
-                const container = button.closest('div[data-testid="cellInnerDiv"]') || button;
-                container.remove();
-            });
-        };
-
-        const observer = new MutationObserver(() => {
-            removeGrokNodes();
-        });
-        observer.observe(document.body, { childList: true, subtree: true });
-        removeGrokNodes();
+        const grokPathActionSelectors = [targetPathD, targetGrokNewPathD, targetGrokImageGenPathD]
+            .flatMap(path => [
+                `button:has(svg[aria-hidden="true"].r-4qtqp9 path[d="${path}"])`,
+                `a:has(svg[aria-hidden="true"].r-4qtqp9 path[d="${path}"])`,
+                `[role="button"]:has(svg[aria-hidden="true"].r-4qtqp9 path[d="${path}"])`,
+            ]).join(',\n');
 
         GM_addStyle(`
-            a[href="/i/grok"] { display: none !important; }
-            a[href^="/i/grok?"] { display: none !important; }
-            .css-175oi2r.r-105ug2t.r-1867qdf.r-qo02w8.r-13awgt0.r-1ce3o0f.r-1udh08x.r-u8s1d.r-13qz1uu.r-173mn98.r-1e5uvyk.r-5zmot.r-j7xza8.r-rs99b7.r-12jitg0 { display: none !important; }
-            .css-175oi2r.r-1867qdf.r-xnswec.r-13awgt0.r-1ce3o0f.r-1udh08x.r-u8s1d.r-13qz1uu.r-173mn98.r-1e5uvyk.r-ii8lfi.r-40lpo0.r-rs99b7.r-12jitg0 { display: none; }
-            .css-175oi2r.r-16y2uox.r-1wbh5a2.r-tzz3ar.r-1pi2tsx.r-buy8e9.r-mfh4gg.r-2eszeu.r-10m9thr.r-lltvgl.r-18u37iz.r-9aw3ui { display: none; }
-            .css-175oi2r.r-1s2bzr4.r-dnmrzs.r-bnwqim { display: none; }
+            [data-slot="xds-dock-window"]:has(svg[data-icon="icon-logo-grok"]) { display: none !important; }
+            button:has(svg[data-icon="icon-logo-grok"]),
+            a:has(svg[data-icon="icon-logo-grok"]),
+            [role="button"]:has(svg[data-icon="icon-logo-grok"]) { display: none !important; }
+            ${grokPathActionSelectors} { display: none !important; }
+            div[data-testid="cellInnerDiv"]:has(a[href="/i/grok"]),
+            div[data-testid="cellInnerDiv"]:has(a[href^="/i/grok?"]),
+            div[data-testid="cellInnerDiv"]:has(button[data-testid="grokImgGen"]) { display: none !important; }
+            a[href="/i/grok"], a[href^="/i/grok?"], button[data-testid="grokImgGen"] { display: none !important; }
         `);
     }
 
@@ -953,11 +881,15 @@
         cssRules += 'a[href="/i/chat"] { display: none !important; }';
     }
     if (settings.hideRightColumn) {
+        cssRules += 'div:has(> main):has(> aside) > aside { display: none !important; }';
+        cssRules += 'div:has(> main):has(> aside) { grid-template-columns: minmax(0, 1fr) !important; }';
+        cssRules += 'div[data-testid="sidebarColumn"] { display: none !important; }';
         cssRules += '.css-175oi2r.r-yfoy6g.r-18bvks7.r-1867qdf.r-1phboty.r-rs99b7.r-1ifxtd0.r-1udh08x { display: none !important; }';
         cssRules += '.css-175oi2r.r-18bvks7.r-1867qdf.r-1phboty.r-1ifxtd0.r-1udh08x.r-1niwhzg.r-1yadl64 { display: none !important; }';
         cssRules += '.css-175oi2r.r-aqfbo4.r-10f7w94.r-1hycxz { display: none !important; }';
     }
     if (settings.hideChatButton) {
+        cssRules += '[data-slot="xds-dock-window"]:has(button[data-slot="xds-dock-launcher"] svg[data-icon="icon-chat"]) { display: none !important; }';
         cssRules += '.css-175oi2r.r-105ug2t.r-1867qdf.r-xnswec.r-u8s1d { display: none !important; }';
         cssRules += '.css-175oi2r.r-105ug2t.r-1867qdf.r-qo02w8.r-u8s1d { display: none !important; }';
     }
@@ -965,42 +897,33 @@
         cssRules += 'a[href="/i/jf/creators/studio"] { display: none !important; }';
     }
     if (settings.useLargerCSS) {
-    const baseWidth = 600;
     const customWidth = settings.cssWidth;
-    const sideOffset = (baseWidth - customWidth) / 2;
 
         cssRules += `
-            html:not(.x-clean-chat-page) .r-obd0qt {
-                align-items: center !important;
+            /* X's current home layout is a grid with sibling <main> and <aside> columns. */
+            html:not(.x-clean-chat-page) div:has(> main):has(> aside) {
+                --x-main-column-width: ${customWidth}px !important;
             }
 
-            html:not(.x-clean-chat-page) .r-10f7w94 {
-                margin-right: -40px !important;
-            }
-
-            html:not(.x-clean-chat-page) div[data-testid="primaryColumn"] {
+            html:not(.x-clean-chat-page) main {
+                --x-timeline-max-width: ${customWidth}px !important;
                 width: ${customWidth}px !important;
                 max-width: ${customWidth}px !important;
                 flex-basis: ${customWidth}px !important;
-                margin-left: ${sideOffset}px !important;
-                margin-right: ${sideOffset}px !important;
             }
 
-            html:not(.x-clean-chat-page) div[data-testid="primaryColumn"] > div {
+            html:not(.x-clean-chat-page) main > div {
+                width: 100% !important;
+                max-width: ${customWidth}px !important;
+            }
+
+            html:not(.x-clean-chat-page) main article {
                 max-width: 100% !important;
-            }
-
-            html:not(.x-clean-chat-page) div[data-testid="primaryColumn"] article {
-                max-width: 100% !important;
-            }
-
-            html:not(.x-clean-chat-page) div[data-testid="sidebarColumn"] {
-                padding-left: 20px !important;
             }
         `;
     }
     if (settings.useCustomPadding) {
-        cssRules += `div[data-testid="sidebarColumn"] { padding-left: ${settings.paddingWidth}px !important; }`;
+        cssRules += `main + aside, div[data-testid="sidebarColumn"] { padding-inline-start: ${settings.paddingWidth}px !important; }`;
     }
 
     if (settings.hideMutedNotices) {

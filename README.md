@@ -4,23 +4,27 @@
 
 ---
 
-## X/Twitter Clean menu and sidebar（主脚本 · 3.7）
+## X/Twitter Clean menu and sidebar（主脚本 · 4.0）
 
 清理 X/Twitter 侧栏与菜单（多语言），可隐藏 Grok、Premium、书签、右侧栏等，并自定义帖文区域宽度。
 
+- 脚本：`X-Twitter Clean menu and sidebar (Supports multiple language)-4.0.user.js`
+- 版本：**4.0**（上游已适配 2026-11 新版 x-web：`main` + `aside` 栅格与 `--x-main-column-width`）
+
 ---
 
-## X/Twitter Sidebar Pin（增强脚本 · 1.3）
+## X/Twitter Sidebar Pin（增强脚本 · 1.4）
 
-与 3.7 配合使用，提供：
+与 4.0 配合使用，提供：
 
 - 隐藏主页 / 隐藏关注 / 隐藏发帖 / 隐藏通话 / 隐藏右侧栏 / 钉选书签
 - 隐藏右侧栏时：左侧栏保持原靠边；主栏尽量居中，左边界不超过侧栏
 - 整体位置滑条：左右平移「左侧栏 + 主栏」（`margin-left`，不破坏侧栏 sticky）
 - 设置面板在页面缩放后可滚动；并对 Clean menu 的 `#settingsPanel` 做视口适配补丁（不改 Clean menu 脚本）
 - iPad / 捏合缩放：按可见视口（`visualViewport`）计算宽度与位置
+- **1.4**：兼容新版 x-web（无 `data-testid` / 无 `header[role=banner]`，改为 `main`/`aside` + 左侧 sticky 栏），并保留旧布局回退；Hide Home 不误伤整栏与顶部 X 标
 - 脚本：`X-Twitter Sidebar Pin.user.js`
-- 版本：**1.3**
+- 版本：**1.4**
 - 菜单：Tampermonkey → **侧栏固定设置**
 
 详细实现说明见 [docs/X-Twitter-Sidebar-Pin.md](docs/X-Twitter-Sidebar-Pin.md)。
@@ -127,7 +131,6 @@ X 帖子记录与管理、黄推 / 广告过滤、界面简化与宽屏、一键
 - 脚本：`Postype Cleaner.user.js`
 - 版本：**0.2**
 - 作者：hanzhsun
-- EinkBro：可用。内置 Tampermonkey 风格引擎，支持本脚本用到的 `GM_getValue` / `GM_setValue` / `GM_addStyle` / `GM_registerMenuCommand`。安装路径：**设置 → Site Settings → Userscripts**（或点开 `.user.js` 链接安装）；设置菜单在工具栏拼图图标里
 
 ---
 
@@ -143,19 +146,22 @@ X 帖子记录与管理、黄推 / 广告过滤、界面简化与宽屏、一键
 
 ---
 
-## 图片样式屏蔽器（2.2）
+## 图片样式屏蔽器（2.3）
 
+- 脚本：`图片样式屏蔽器.user.js`
+- 版本：**2.3**
 - **默认启用**（新站点首次打开即屏蔽）
-- 切换后自动刷新页面（总开关无法由脚本触发刷新）
+- 菜单：与图标屏蔽脚本相同注册方式 → **🚫 已屏蔽图片 (点击关闭)** / **🖼️ 已显示图片 (点击开启)**
+- **EPUB**：不只 CSS 隐藏，还会从 DOM **删除** `img` / `picture` / `video` 等，避免导出后仍留图像占位
 
 ### 屏蔽范围
 
-- 所有 `img`
-- 同时带 `height:` / `width:` inline style 的元素（常见图片占位容器）
+- 所有 `img`（以及 `picture` / `video` / `canvas` 等，直接移除）
+- 同时带 `height:` / `width:` inline style 的元素（常见图片占位容器，CSS 隐藏）
 
 ### 相对上游的改动
 
-相对 Greasy Fork 原版：去掉 A+B 快捷键；默认改为启用；保留面板菜单开关，并在切换后自动刷新。
+相对 Greasy Fork 原版：去掉 A+B 快捷键；默认改为启用；菜单写法对齐「屏蔽所有网站的图片和图标」（`typeof` 判断 + 具名回调）；开启时从 DOM 移除媒体节点，方便 EinkBro 导出 EPUB 时不带图。
 
 ### 出处
 
@@ -163,5 +169,4 @@ X 帖子记录与管理、黄推 / 广告过滤、界面简化与宽屏、一键
 | 项           | 链接                                                                                                                                                   |
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Greasy Fork | [https://greasyfork.org/scripts/487681](https://greasyfork.org/zh-CN/scripts/487681-%E5%9B%BE%E7%89%87%E6%A0%B7%E5%BC%8F%E5%B1%8F%E8%94%BD%E5%99%A8) |
-
 

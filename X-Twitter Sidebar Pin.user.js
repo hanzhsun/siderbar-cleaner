@@ -3,11 +3,11 @@
 // @name:zh-CN   X/Twitter 侧栏固定增强
 // @name:zh-TW   X/Twitter 側欄固定增強
 // @name:ja      X/Twitter サイドバー固定
-// @version      1.3
-// @description  Hide Home / Follow / Post / Call / Right column; pin Bookmarks; shift left+main; scrollable settings (incl. Clean menu)
-// @description:zh-CN 隐藏主页、关注、发帖、通话、右侧栏；钉选书签；整体左右移位；设置面板可滚动（含 Clean menu）
-// @description:zh-TW 隱藏主頁、關注、發帖、通話、右側欄；釘選書籤；整體左右移位；設定面板可捲動（含 Clean menu）
-// @description:ja    ホーム等を非表示；位置調整；設定パネルスクロール（Clean menu含む）
+// @version      1.4
+// @description  Hide Home / Follow / Post / Call / Right column; pin Bookmarks; shift left+main; scrollable settings (incl. Clean menu). Supports new x-web main/aside layout.
+// @description:zh-CN 隐藏主页、关注、发帖、通话、右侧栏；钉选书签；整体左右移位；设置面板可滚动（含 Clean menu）。兼容新版 x-web main/aside 布局。
+// @description:zh-TW 隱藏主頁、關注、發帖、通話、右側欄；釘選書籤；整體左右移位；設定面板可捲動（含 Clean menu）。兼容新版 x-web main/aside 佈局。
+// @description:ja    ホーム等を非表示；位置調整；設定パネルスクロール（Clean menu含む）。新x-webのmain/asideレイアウト対応。
 // @license      MIT
 // @author       hanzhsun
 // @match        https://x.com/*
@@ -25,7 +25,7 @@
 (function () {
     'use strict';
 
-    const SCRIPT_VERSION = '1.3';
+    const SCRIPT_VERSION = '1.4';
     const PANEL_ID = 'xSidebarPinSettingsPanel';
     const CLEAN_MENU_PANEL_ID = 'settingsPanel';
     const BOOKMARKS_LINK_ID = 'x-clean-bookmarks-link';
@@ -34,6 +34,73 @@
     const CALL_ARIA_RE = /^(Call|Calls|通话|通話|コール)\b/i;
     const LAYOUT_OFFSET_MIN = -400;
     const LAYOUT_OFFSET_MAX = 400;
+    const LEFT_NAV_MARK = 'data-x-pin-left';
+    // 必须用 :is() 包起来再写后代选择器；逗号列表只会把后代接到最后一项，
+    // 否则会变成 `header[role=banner] { display:none }` 把整栏藏掉。
+    const LEFT_NAV_SCOPE = `:is(header[role="banner"], [${LEFT_NAV_MARK}="1"], nav:has(> a[href="/home"]))`;
+    // 品牌 X 标（以及钉选书签克隆）常带 href="/home"，Hide Home 时要排除
+    const NOT_BRAND_OR_PIN =
+        `:not([aria-label="X"]):not([data-x-pin-bookmarks="1"]):not(#${BOOKMARKS_LINK_ID}):not(:has([data-icon="icon-logo-x"]))`;
+
+    function isElementShown(el) {
+        if (!el || !el.isConnected) return false;
+        const rect = el.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0;
+    }
+
+    // 新 x-web：main + aside 栅格，无 data-testid / header[role=banner]
+    function isNewColumnLayout() {
+        return !!document.querySelector('div:has(> main):has(> aside)');
+    }
+
+    function findLeftNav() {
+        const header = document.querySelector('header[role="banner"]');
+        if (header && isElementShown(header)) return header;
+
+        const compose = document.getElementById('sidebar-compose-post');
+        if (compose) {
+            const sticky = compose.closest('.sticky');
+            if (sticky) return sticky;
+        }
+
+        const stickyRail = [...document.querySelectorAll('div.sticky')].find((el) => {
+            const cls = (el.className || '').toString();
+            return (
+                cls.includes('--x-sidebar-expanded') ||
+                !!el.querySelector('a[aria-label="X"] [data-icon="icon-logo-x"], a[aria-label="X"] svg')
+            );
+        });
+        if (stickyRail && isElementShown(stickyRail)) return stickyRail;
+
+        const home =
+            document.querySelector('nav > a[href="/home"]') ||
+            document.querySelector('nav a[href="/home"]');
+        if (home) {
+            return (
+                home.closest('.sticky') ||
+                home.closest('header') ||
+                home.closest('nav')?.parentElement ||
+                null
+            );
+        }
+        return null;
+    }
+
+    function markLeftNav(left) {
+        document.querySelectorAll('[' + LEFT_NAV_MARK + '="1"]').forEach((el) => {
+            if (el !== left) el.removeAttribute(LEFT_NAV_MARK);
+        });
+        if (left) left.setAttribute(LEFT_NAV_MARK, '1');
+        return left;
+    }
+
+    function findPrimaryColumn() {
+        const byTest = document.querySelector('div[data-testid="primaryColumn"]');
+        if (byTest && isElementShown(byTest)) return byTest;
+        const main = document.querySelector('main[role="main"], main');
+        if (main && isElementShown(main)) return main;
+        return null;
+    }
 
     const defaultSettings = {
         hideHome: true,
@@ -580,10 +647,12 @@
         #${PANEL_ID} .xpin-btn-secondary { color: #0f1419; background: #e6e7e7; }
 
         /* 用 margin 移位，避免 transform 破坏侧栏 sticky/fixed */
-        html.x-pin-shift header[role="banner"] {
+        html.x-pin-shift header[role="banner"],
+        html.x-pin-shift [${LEFT_NAV_MARK}="1"] {
             margin-left: var(--x-pin-shift, 0px) !important;
         }
-        html.x-pin-shift:not(.x-pin-layout):not(.x-pin-chat-page) div[data-testid="primaryColumn"] {
+        html.x-pin-shift:not(.x-pin-layout):not(.x-pin-chat-page) div[data-testid="primaryColumn"],
+        html.x-pin-shift:not(.x-pin-layout):not(.x-pin-chat-page) main {
             margin-left: var(--x-pin-shift, 0px) !important;
         }
 
@@ -631,12 +700,17 @@
 
     GM_registerMenuCommand(currentLanguage.settings, openSettingsPanel);
 
-    function findBrandXLink(header) {
-        const byLabel = header.querySelector('a[aria-label="X"]');
+    function findBrandXLink(left) {
+        if (!left) return null;
+        const byLabel = left.querySelector('a[aria-label="X"]');
         if (byLabel && byLabel.id !== BOOKMARKS_LINK_ID) return byLabel;
 
+        const byIcon = left.querySelector('a:has([data-icon="icon-logo-x"])');
+        if (byIcon && byIcon.id !== BOOKMARKS_LINK_ID) return byIcon;
+
+        // 新版品牌链常为 "/"；旧版常为 /home 但没有 AppTabBar_Home_Link
         return (
-            [...header.querySelectorAll('a[href="/home"], a[href^="https://x.com/home"], a[href^="https://twitter.com/home"]')].find(
+            [...left.querySelectorAll('a[href="/"], a[href="/home"], a[href^="https://x.com/home"], a[href^="https://twitter.com/home"]')].find(
                 (a) => {
                     if (a.id === BOOKMARKS_LINK_ID) return false;
                     if (a.getAttribute('data-testid') === 'AppTabBar_Home_Link') return false;
@@ -710,7 +784,7 @@
         const a = document.createElement('a');
         a.href = path;
         a.style.display = 'none';
-        (document.querySelector('header[role="banner"]') || document.body).appendChild(a);
+        (findLeftNav() || document.body).appendChild(a);
         a.click();
         a.remove();
     }
@@ -766,7 +840,7 @@
         };
 
         header.querySelectorAll(
-            'a[href*="bookmarks"], a[href*="/i/history"], [href*="/i/bookmarks"], [href*="/i/history"], [data-testid="AppTabBar_Bookmarks_Link"], [data-testid="AppTabBar_History_Link"]'
+            'a[href*="bookmarks"], a[href*="/i/history"], [href*="/i/bookmarks"], [href*="/i/history"], [data-testid="AppTabBar_Bookmarks_Link"], [data-testid="AppTabBar_History_Link"], a:has([data-icon="icon-bookmark"]), a:has([data-icon="icon-bookmark-fill"])'
         ).forEach(add);
 
         header.querySelectorAll('[aria-label]').forEach((el) => {
@@ -805,19 +879,19 @@
             return;
         }
 
-        const header = document.querySelector('header[role="banner"]');
-        if (!header) return;
+        const left = markLeftNav(findLeftNav());
+        if (!left) return;
 
-        if (hasVisibleNativeSidebarBookmarks(header)) {
-            removeInjectedBookmarks(header);
+        if (hasVisibleNativeSidebarBookmarks(left)) {
+            removeInjectedBookmarks(left);
             return;
         }
 
-        const brand = findBrandXLink(header);
+        const brand = findBrandXLink(left);
         if (!brand || !brand.parentElement) return;
 
         const styleHref = brand.getAttribute('href') || '/home';
-        let existing = header.querySelector('#' + BOOKMARKS_LINK_ID);
+        let existing = left.querySelector('#' + BOOKMARKS_LINK_ID);
 
         if (existing && brand.nextElementSibling === existing) {
             applyBookmarksBrandContent(existing, styleHref);
@@ -826,7 +900,7 @@
 
         bookmarksInserting = true;
         try {
-            removeInjectedBookmarks(header);
+            removeInjectedBookmarks(left);
             const link = brand.cloneNode(true);
             applyBookmarksBrandContent(link, styleHref);
             brand.after(link);
@@ -837,12 +911,12 @@
 
     function hideSidebarFollow() {
         if (!settings.hideFollow) return;
-        const header = document.querySelector('header[role="banner"]');
-        if (!header) return;
+        const left = markLeftNav(findLeftNav());
+        if (!left) return;
 
         const isFollowLabel = (text) => /^(Follow|关注|關注|フォロー)$/i.test(String(text || '').trim());
 
-        header.querySelectorAll('a, button, div[role="link"], div[role="button"]').forEach((el) => {
+        left.querySelectorAll('a, button, div[role="link"], div[role="button"]').forEach((el) => {
             if (el.id === BOOKMARKS_LINK_ID || el.closest('#' + BOOKMARKS_LINK_ID)) return;
             const testid = el.getAttribute('data-testid') || '';
             if (testid === 'AppTabBar_Profile_Link' || testid === 'AppTabBar_Home_Link') return;
@@ -877,10 +951,10 @@
 
     function hideSidebarCall() {
         if (!settings.hideCall) return;
-        const header = document.querySelector('header[role="banner"]');
-        if (!header) return;
+        const left = markLeftNav(findLeftNav());
+        if (!left) return;
 
-        header.querySelectorAll(
+        left.querySelectorAll(
             'a[href*="/i/calls"], a[href*="call.x.com"], a[aria-label], button[aria-label], [role="link"][aria-label], [role="button"][aria-label], [role="tab"][aria-label]'
         ).forEach((el) => {
             const href = el.getAttribute('href') || '';
@@ -894,7 +968,7 @@
             }
         });
 
-        header.querySelectorAll('svg path').forEach((path) => {
+        left.querySelectorAll('svg path').forEach((path) => {
             const d = path.getAttribute('d') || '';
             if (!d.startsWith(CALL_ICON_PATH_PREFIX)) return;
             hideSidebarCallRow(path);
@@ -913,14 +987,14 @@
     }
 
     function getLeftNavRight() {
-        const header = document.querySelector('header[role="banner"]');
-        if (!header) return 88;
-        const nav = header.querySelector('nav') || header;
+        const left = markLeftNav(findLeftNav());
+        if (!left) return 88;
+        const nav = left.querySelector('nav') || left;
         // margin-left 移位会计入 getBoundingClientRect，布局计算时去掉整体偏移
         const shift = settings.layoutOffset || 0;
         const right = Math.round(nav.getBoundingClientRect().right) - shift;
         if (right >= 40 && right <= 420) return right;
-        const width = Math.round(header.getBoundingClientRect().width);
+        const width = Math.round(left.getBoundingClientRect().width);
         return width >= 40 && width <= 420 ? width : 88;
     }
 
@@ -972,13 +1046,15 @@
     }
 
     function applyLayoutIfPrimaryChanged() {
-        const primary = document.querySelector('div[data-testid="primaryColumn"]');
+        const primary = findPrimaryColumn();
         if (!primary || primary === lastPrimaryEl) return;
         lastPrimaryEl = primary;
         applyResponsivePrimaryLayout(true);
     }
 
     function applyResponsivePrimaryLayout(force) {
+        markLeftNav(findLeftNav());
+
         if (!settings.hideRightColumn || isChatPage()) {
             lastLayout = { w: NaN, ml: NaN };
             lastPrimaryEl = null;
@@ -989,7 +1065,7 @@
 
         document.documentElement.classList.remove('x-pin-chat-page');
 
-        const primary = document.querySelector('div[data-testid="primaryColumn"]');
+        const primary = findPrimaryColumn();
         if (!primary) return;
         if (primary.getBoundingClientRect().width < 40) {
             if ((applyResponsivePrimaryLayout._retry || 0) < 8) {
@@ -1014,9 +1090,14 @@
             target = Math.max(280, visibleRight - sideGap - left);
         }
 
-        const currentLeft = primary.getBoundingClientRect().left;
-        const currentMl = parseFloat(getComputedStyle(primary).marginLeft) || 0;
-        const marginLeft = Math.round(left - (currentLeft - currentMl));
+        // 新 x-web 外层 grid 已把主栏摆在左栏右侧；主要靠 --x-main-column-width 控宽，
+        // 额外 margin 只用于整体偏移 / 微调，避免和 justify-center 叠成双重位移。
+        let marginLeft = 0;
+        if (!isNewColumnLayout()) {
+            const currentLeft = primary.getBoundingClientRect().left;
+            const currentMl = parseFloat(getComputedStyle(primary).marginLeft) || 0;
+            marginLeft = Math.round(left - (currentLeft - currentMl));
+        }
 
         if (!force && Math.abs(target - lastLayout.w) < 1 && Math.abs(marginLeft - lastLayout.ml) < 1) {
             stretchPrimaryInnerRail(primary, target);
@@ -1039,7 +1120,7 @@
 
     function stretchPrimaryInnerRail(primary, colW) {
         const nodes = primary.querySelectorAll(
-            ':scope > div, :scope > div > div, :scope > div > div > div, section, [data-testid="cellInnerDiv"]'
+            ':scope > div, :scope > div > div, :scope > div > div > div, section, [data-testid="cellInnerDiv"], article'
         );
         nodes.forEach((el) => {
             const mw = parseFloat(getComputedStyle(el).maxWidth);
@@ -1054,11 +1135,13 @@
     const cssParts = [];
     if (settings.hideHome) {
         cssParts.push(`
-            header[role="banner"] a[data-testid="AppTabBar_Home_Link"],
-            header[role="banner"] a[aria-label="Home"],
-            header[role="banner"] a[aria-label="主页"],
-            header[role="banner"] a[aria-label="首頁"],
-            header[role="banner"] a[aria-label="ホーム"] {
+            ${LEFT_NAV_SCOPE} a[data-testid="AppTabBar_Home_Link"]${NOT_BRAND_OR_PIN},
+            ${LEFT_NAV_SCOPE} a[href="/home"]${NOT_BRAND_OR_PIN},
+            ${LEFT_NAV_SCOPE} a[aria-label="Home"]${NOT_BRAND_OR_PIN},
+            ${LEFT_NAV_SCOPE} a[aria-label="主页"]${NOT_BRAND_OR_PIN},
+            ${LEFT_NAV_SCOPE} a[aria-label="首頁"]${NOT_BRAND_OR_PIN},
+            ${LEFT_NAV_SCOPE} a[aria-label="ホーム"]${NOT_BRAND_OR_PIN},
+            ${LEFT_NAV_SCOPE} a:has([data-icon="icon-home"])${NOT_BRAND_OR_PIN} {
                 display: none !important;
             }
         `);
@@ -1066,46 +1149,66 @@
     if (settings.hidePostButton) {
         cssParts.push(`
             a[data-testid="SideNav_NewTweet_Button"],
-            header[role="banner"] a[href="/compose/post"],
-            header[role="banner"] a[href*="/compose/tweet"] {
+            #sidebar-compose-post,
+            ${LEFT_NAV_SCOPE} a[href="/compose/post"],
+            ${LEFT_NAV_SCOPE} a[href*="/compose/tweet"],
+            ${LEFT_NAV_SCOPE} a:has([data-icon="icon-compose"]),
+            ${LEFT_NAV_SCOPE} button:has([data-icon="icon-compose"]) {
                 display: none !important;
             }
         `);
     }
     if (settings.hideFollow) {
         cssParts.push(`
-            header[role="banner"] a[aria-label="Follow"],
-            header[role="banner"] a[aria-label="关注"],
-            header[role="banner"] a[aria-label="關注"],
-            header[role="banner"] a[aria-label="フォロー"],
-            header[role="banner"] [data-x-pin-hide-follow="1"] {
+            ${LEFT_NAV_SCOPE} a[aria-label="Follow"],
+            ${LEFT_NAV_SCOPE} a[aria-label="关注"],
+            ${LEFT_NAV_SCOPE} a[aria-label="關注"],
+            ${LEFT_NAV_SCOPE} a[aria-label="フォロー"],
+            ${LEFT_NAV_SCOPE} [data-x-pin-hide-follow="1"] {
                 display: none !important;
             }
         `);
     }
     if (settings.hideCall) {
         cssParts.push(`
-            header[role="banner"] a[href*="/i/calls"],
-            header[role="banner"] a[href*="call.x.com"],
-            header[role="banner"] a[aria-label="Call"],
-            header[role="banner"] a[aria-label="Calls"],
-            header[role="banner"] a[aria-label^="Call "],
-            header[role="banner"] a[aria-label^="Calls "],
-            header[role="banner"] a[aria-label="通话"],
-            header[role="banner"] a[aria-label="通話"],
-            header[role="banner"] a[aria-label="コール"],
-            header[role="banner"] a[aria-label^="通话"],
-            header[role="banner"] a[aria-label^="通話"],
-            header[role="banner"] a[aria-label^="コール"],
-            header[role="banner"] [data-x-pin-hide-call="1"] {
+            ${LEFT_NAV_SCOPE} a[href*="/i/calls"],
+            ${LEFT_NAV_SCOPE} a[href*="call.x.com"],
+            ${LEFT_NAV_SCOPE} a[aria-label="Call"],
+            ${LEFT_NAV_SCOPE} a[aria-label="Calls"],
+            ${LEFT_NAV_SCOPE} a[aria-label^="Call "],
+            ${LEFT_NAV_SCOPE} a[aria-label^="Calls "],
+            ${LEFT_NAV_SCOPE} a[aria-label="通话"],
+            ${LEFT_NAV_SCOPE} a[aria-label="通話"],
+            ${LEFT_NAV_SCOPE} a[aria-label="コール"],
+            ${LEFT_NAV_SCOPE} a[aria-label^="通话"],
+            ${LEFT_NAV_SCOPE} a[aria-label^="通話"],
+            ${LEFT_NAV_SCOPE} a[aria-label^="コール"],
+            ${LEFT_NAV_SCOPE} [data-x-pin-hide-call="1"] {
                 display: none !important;
             }
         `);
     }
     if (settings.hideRightColumn) {
         cssParts.push(`
-            header[role="banner"] { z-index: 3 !important; }
+            ${LEFT_NAV_SCOPE} { z-index: 3 !important; }
 
+            /* 新 x-web：main 与 aside 同级栅格 */
+            html:not(.x-pin-chat-page) div:has(> main):has(> aside) > aside {
+                display: none !important;
+                width: 0 !important;
+                min-width: 0 !important;
+                max-width: 0 !important;
+                flex: 0 0 0 !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                border: none !important;
+                overflow: hidden !important;
+            }
+            html:not(.x-pin-chat-page) div:has(> main):has(> aside) {
+                grid-template-columns: minmax(0, 1fr) !important;
+            }
+
+            /* 旧布局：testid 右栏 */
             html:not(.x-pin-chat-page) div[data-testid="sidebarColumn"] {
                 display: none !important;
                 width: 0 !important;
@@ -1118,15 +1221,23 @@
                 overflow: hidden !important;
             }
 
-            html:not(.x-pin-chat-page) main[role="main"] > div {
+            html:not(.x-pin-chat-page) main[role="main"] > div,
+            html:not(.x-pin-chat-page) main > div {
                 justify-content: flex-start !important;
             }
 
-            html:not(.x-pin-chat-page) div[data-testid="primaryColumn"] {
+            html:not(.x-pin-chat-page) div[data-testid="primaryColumn"],
+            html:not(.x-pin-chat-page) main {
                 min-width: 0 !important;
             }
 
-            html.x-pin-layout:not(.x-pin-chat-page) div[data-testid="primaryColumn"] {
+            html.x-pin-layout:not(.x-pin-chat-page) div:has(> main):has(> aside) {
+                --x-main-column-width: var(--x-pin-col-w, 680px) !important;
+            }
+
+            html.x-pin-layout:not(.x-pin-chat-page) div[data-testid="primaryColumn"],
+            html.x-pin-layout:not(.x-pin-chat-page) main {
+                --x-timeline-max-width: var(--x-pin-col-w, 680px) !important;
                 width: var(--x-pin-col-w, 680px) !important;
                 max-width: var(--x-pin-col-w, 680px) !important;
                 min-width: 0 !important;
@@ -1142,7 +1253,10 @@
             html.x-pin-layout:not(.x-pin-chat-page) div[data-testid="primaryColumn"] [data-testid="cellInnerDiv"],
             html.x-pin-layout:not(.x-pin-chat-page) div[data-testid="primaryColumn"] article,
             html.x-pin-layout:not(.x-pin-chat-page) div[data-testid="primaryColumn"] .r-1ye8kvj,
-            html.x-pin-layout:not(.x-pin-chat-page) div[data-testid="primaryColumn"] [data-x-pin-stretch="1"] {
+            html.x-pin-layout:not(.x-pin-chat-page) div[data-testid="primaryColumn"] [data-x-pin-stretch="1"],
+            html.x-pin-layout:not(.x-pin-chat-page) main > div,
+            html.x-pin-layout:not(.x-pin-chat-page) main article,
+            html.x-pin-layout:not(.x-pin-chat-page) main [data-x-pin-stretch="1"] {
                 max-width: 100% !important;
                 width: 100% !important;
                 min-width: 0 !important;
@@ -1154,6 +1268,7 @@
     if (cssParts.length) GM_addStyle(cssParts.join('\n'));
 
     function tick() {
+        markLeftNav(findLeftNav());
         ensurePinnedBookmarks();
         hideSidebarFollow();
         hideSidebarCall();
