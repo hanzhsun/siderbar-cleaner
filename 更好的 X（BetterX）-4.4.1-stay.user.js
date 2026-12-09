@@ -26,6 +26,7 @@
 // @icon      data:image/jpeg;base64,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
 // @noframes
 // @license      MIT
+// Stay: no unsafeWindow; page-injected fetch hooks + new-x-web DOM ad signals
 // ==/UserScript==
 (function () {
 'use strict';
@@ -2688,6 +2689,132 @@ function getPageWindow() {
   if (IS_FIREFOX && firefoxCompatibilityMode !== 'normal') return window;
   return (typeof unsafeWindow !== 'undefined') ? unsafeWindow : window;
 }
+function syncPageContextHideAdsFlag() {
+  try {
+    document.documentElement.setAttribute('data-betterx-hide-ads', state?.settings?.hideAds ? '1' : '0');
+  } catch (e) {}
+}
+// Stay / 无 unsafeWindow：脚本在隔离世界，钩不到页面 fetch。注入 page 上下文拦截推广时间线。
+function installPageContextAdHooks() {
+  try {
+    syncPageContextHideAdsFlag();
+    if (document.documentElement.getAttribute('data-betterx-page-hooks') === '1') return true;
+    const source = '(' + function () {
+      if (window.__BetterXStayAdHooksInstalled) return;
+      window.__BetterXStayAdHooksInstalled = true;
+      const AD_RE = /\/(?:graphql|2\/timeline|i\/api\/)/i;
+      function isPromoted(content) {
+        return !!(content && (content.promotedMetadata || content.promoted_metadata));
+      }
+      function stripItems(items) {
+        if (!Array.isArray(items)) return items;
+        const kept = items.filter((item) => !isPromoted(item?.item?.itemContent)
+          && !isPromoted(item?.item?.content)
+          && !isPromoted(item?.itemContent)
+          && !isPromoted(item?.content));
+        return kept.length === items.length ? items : kept;
+      }
+      function stripPayload(payload) {
+        let changed = false;
+        const keepEntry = (entry) => {
+          const content = entry && entry.content;
+          if (isPromoted(content && content.itemContent) || isPromoted(content && content.content)) {
+            changed = true;
+            return false;
+          }
+          if (content && Array.isArray(content.items)) {
+            const items = stripItems(content.items);
+            if (items !== content.items) {
+              content.items = items;
+              changed = true;
+            }
+            return items.length > 0 || !!(entry.entryId || entry.entry_id);
+          }
+          return true;
+        };
+        const visit = (node) => {
+          if (!node || typeof node !== 'object') return;
+          if (Array.isArray(node)) { node.forEach(visit); return; }
+          if (Array.isArray(node.instructions)) {
+            const kept = [];
+            for (const instruction of node.instructions) {
+              if (!instruction || typeof instruction !== 'object') { kept.push(instruction); continue; }
+              if (Array.isArray(instruction.entries)) {
+                const entries = instruction.entries.filter(keepEntry);
+                if (entries.length !== instruction.entries.length) instruction.entries = entries;
+              }
+              if (Array.isArray(instruction.moduleItems)) {
+                const moduleItems = stripItems(instruction.moduleItems);
+                if (moduleItems !== instruction.moduleItems) {
+                  instruction.moduleItems = moduleItems;
+                  changed = true;
+                }
+              }
+              if (!instruction.entry || keepEntry(instruction.entry)) kept.push(instruction);
+            }
+            if (kept.length !== node.instructions.length) node.instructions = kept;
+          }
+          Object.keys(node).forEach((key) => {
+            if (key !== 'instructions') visit(node[key]);
+          });
+        };
+        visit(payload);
+        return changed;
+      }
+      function hideAdsEnabled() {
+        return document.documentElement.getAttribute('data-betterx-hide-ads') === '1';
+      }
+      async function maybeStrip(response, reqUrl) {
+        try {
+          if (!hideAdsEnabled() || !response || !response.ok || !response.body) return response;
+          const url = response.url || reqUrl || '';
+          if (!AD_RE.test(url)) return response;
+          const ct = response.headers && response.headers.get && response.headers.get('content-type');
+          if (ct && !/json/i.test(ct)) return response;
+          const text = await response.clone().text();
+          if (!/"(?:promoted_metadata|promotedMetadata)"\s*:/.test(text)) return response;
+          const payload = JSON.parse(text);
+          if (!stripPayload(payload)) return response;
+          const headers = new Headers(response.headers);
+          headers.delete('content-length');
+          headers.delete('content-encoding');
+          const filtered = new Response(JSON.stringify(payload), {
+            status: response.status,
+            statusText: response.statusText,
+            headers,
+          });
+          try { Object.defineProperty(filtered, 'url', { value: response.url || url }); } catch (e) {}
+          return filtered;
+        } catch (e) {
+          return response;
+        }
+      }
+      const origFetch = window.fetch;
+      if (origFetch && !origFetch.__BetterXStayHooked) {
+        const hooked = function () {
+          const args = arguments;
+          const reqUrl = typeof args[0] === 'string'
+            ? args[0]
+            : (args[0] && typeof args[0].url === 'string' ? args[0].url : '');
+          const p = origFetch.apply(this, args);
+          if (!hideAdsEnabled()) return p;
+          return p.then((res) => maybeStrip(res, reqUrl));
+        };
+        hooked.__BetterXStayHooked = true;
+        window.fetch = hooked;
+      }
+    } + ')();';
+    const el = document.createElement('script');
+    el.textContent = source;
+    (document.documentElement || document.head).appendChild(el);
+    el.remove();
+    document.documentElement.setAttribute('data-betterx-page-hooks', '1');
+    return true;
+  } catch (e) {
+    console.warn('[BetterX Stay] page ad hooks failed:', e);
+    return false;
+  }
+}
 let networkHookWarningShown = false;
 let networkRehookWarningShown = false;
 const networkHookInstallCounts = { fetch: 0, xhrOpen: 0, xhrSend: 0 };
@@ -3680,6 +3807,10 @@ function installNetworkHooks() {
       ? 'Firefox 兼容模式不改写 fetch/XMLHttpRequest'
       : 'Firefox 首次兼容性选择前暂缓改写 fetch/XMLHttpRequest');
     return;
+  }
+  // Stay：无 unsafeWindow 时改走页面注入，否则关广告的接口过滤无效
+  if (typeof unsafeWindow === 'undefined') {
+    installPageContextAdHooks();
   }
   const pageWin = getPageWindow();
   try {
@@ -7299,7 +7430,14 @@ function isAdArticle(article) {
   if (!article || !article.querySelector) return false;
   const cell = (article.closest && article.closest('[data-testid="cellInnerDiv"]')) || article;
   if (cell.querySelector && cell.querySelector(AD_IMPRESSION_SELECTOR)) return true;
-  return hasAdLabel(article);
+  if (hasAdLabel(article)) return true;
+  // 新 x-web：推广帖常见火箭标 / twclid / 广告披露标记
+  if (article.querySelector('svg[data-icon="icon-rocket"], [data-icon="icon-rocket"]')) return true;
+  if (article.querySelector('a[href*="twclid="]')) return true;
+  if (article.querySelector('[class*="data-ad-disclosure"], [data-ad-disclosure]')) return true;
+  const row = article.closest('li[data-index]');
+  if (row && row.querySelector('svg[data-icon="icon-rocket"], a[href*="twclid="]')) return true;
+  return false;
 }
 function hideAdElement(article) {
   if (!article) return;
@@ -7417,6 +7555,8 @@ function unhideAds() {
 }
 function applyAdHiding() {
   document.documentElement?.classList?.toggle('BetterX-hide-ads', Boolean(state.settings.hideAds));
+  syncPageContextHideAdsFlag();
+  if (typeof unsafeWindow === 'undefined') installPageContextAdHooks();
   if (state.settings.hideAds) sweepAds();
   else unhideAds();
 }

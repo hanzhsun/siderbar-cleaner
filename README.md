@@ -52,21 +52,22 @@ X 帖子记录与管理、黄推 / 广告过滤、界面简化与宽屏、一键
 
 在 iPad Safari + Stay 上，原版**完全不注入**（没有徽标、没有右侧小蓝条，脚本第一行代码都不执行）。逐项排查确认原因是 Stay 遇到 `@grant unsafeWindow` 就跳过整个脚本。
 
-相对原版只改了文件头，脚本正文逐字相同：
+相对原版的改动：
 
-- 删除 `// @grant        unsafeWindow`
+- 删除 `// @grant        unsafeWindow`（Stay 遇到它会跳过整个脚本）
 - 删除 `@downloadURL` / `@updateURL`，避免被自动更新回原版
 - 删除多语言 `@name:*`，`@name` 改为 **更好的 X（BetterX）Stay 版**，便于和原版区分
+- **Stay 专用**：无 `unsafeWindow` 时向页面注入 `fetch` 钩子，恢复「关闭广告」的接口级过滤；并补充新 x-web 的 DOM 广告信号（`icon-rocket` / `twclid` 等）
 
 ### 功能影响
 
-没有 `unsafeWindow` 时，`getPageWindow()` 退回到脚本自己的 `window`，拦截不到 X 页面的 `fetch` / `XMLHttpRequest`（与上游 Firefox 兼容模式的降级相同）：
+没有 `unsafeWindow` 时，脚本在隔离世界，默认钩不到页面网络（与上游 Firefox 兼容模式类似）。Stay 版已用页面注入补回广告接口过滤；以下仍可能受限：
 
 - 部分视频 / GIF 拿不到真实下载地址
 - 部分年龄限制视频无法在页面内直接显示
 - 无法从接口响应识别关注关系，改为主要依靠主页按钮和“正在关注”时间线
 
-帖子记录、面板、内容净化、广告过滤、布局、图片下载不受影响。
+帖子记录、面板、内容净化、布局、图片下载不受影响。
 
 注：上游的“兼容 Firefox”开关只在 Firefox 下生效，并且是在脚本运行后才判断，因此无法替代这项文件头修改。Userscripts 扩展本身不提供 `unsafeWindow`，换用它也无法恢复上述功能。
 

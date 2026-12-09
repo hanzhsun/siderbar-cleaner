@@ -3,8 +3,8 @@
 // @name:zh-CN   X/Twitter 侧栏固定增强
 // @name:zh-TW   X/Twitter 側欄固定增強
 // @name:ja      X/Twitter サイドバー固定
-// @version      1.4
-// @description  Hide Home / Follow / Post / Call / Right column; pin Bookmarks; shift left+main; scrollable settings (incl. Clean menu). Supports new x-web main/aside layout.
+// @version      1.4.1
+// @description  Hide Home / Follow / Post & Articles / Call / Right column; pin Bookmarks; shift left+main; scrollable settings (incl. Clean menu). Supports new x-web main/aside layout.
 // @description:zh-CN 隐藏主页、关注、发帖、通话、右侧栏；钉选书签；整体左右移位；设置面板可滚动（含 Clean menu）。兼容新版 x-web main/aside 布局。
 // @description:zh-TW 隱藏主頁、關注、發帖、通話、右側欄；釘選書籤；整體左右移位；設定面板可捲動（含 Clean menu）。兼容新版 x-web main/aside 佈局。
 // @description:ja    ホーム等を非表示；位置調整；設定パネルスクロール（Clean menu含む）。新x-webのmain/asideレイアウト対応。
@@ -25,7 +25,7 @@
 (function () {
     'use strict';
 
-    const SCRIPT_VERSION = '1.4';
+    const SCRIPT_VERSION = '1.4.1';
     const PANEL_ID = 'xSidebarPinSettingsPanel';
     const CLEAN_MENU_PANEL_ID = 'settingsPanel';
     const BOOKMARKS_LINK_ID = 'x-clean-bookmarks-link';
@@ -169,14 +169,14 @@
             title: 'Sidebar Pin',
             hideHome: 'Hide Home',
             hideFollow: 'Hide Follow',
-            hidePostButton: 'Hide Post',
+            hidePostButton: 'Hide Post & Articles',
             hideCall: 'Hide Call',
             hideRightColumn: 'Hide Right Column',
             pinBookmarksBelowX: 'Pin Bookmarks',
             cssWidth: 'Primary column width',
             layoutOffset: 'Left + main position',
             layoutOffsetHint: '← Left · Right →',
-            bookmarks: 'Bookmarks',
+            bookmarks: 'History',
             settings: 'Sidebar Pin Settings',
             saveRefresh: 'Save & refresh',
             close: 'Close',
@@ -185,14 +185,14 @@
             title: '側欄固定',
             hideHome: '隱藏主頁',
             hideFollow: '隱藏關注',
-            hidePostButton: '隱藏發帖',
+            hidePostButton: '隱藏發帖 / 文章',
             hideCall: '隱藏通話',
             hideRightColumn: '隱藏右側欄',
             pinBookmarksBelowX: '釘選書籤',
             cssWidth: '主欄寬度',
             layoutOffset: '左側欄 + 主欄位置',
             layoutOffsetHint: '← 左移 · 右移 →',
-            bookmarks: '書籤',
+            bookmarks: '歷史',
             settings: '側欄固定設定',
             saveRefresh: '保存並刷新',
             close: '關閉',
@@ -201,14 +201,14 @@
             title: '侧栏固定',
             hideHome: '隐藏主页',
             hideFollow: '隐藏关注',
-            hidePostButton: '隐藏发帖',
+            hidePostButton: '隐藏发帖 / 文章',
             hideCall: '隐藏通话',
             hideRightColumn: '隐藏右侧栏',
             pinBookmarksBelowX: '钉选书签',
             cssWidth: '主栏宽度',
             layoutOffset: '左侧栏 + 主栏位置',
             layoutOffsetHint: '← 左移 · 右移 →',
-            bookmarks: '书签',
+            bookmarks: '历史',
             settings: '侧栏固定设置',
             saveRefresh: '保存并刷新',
             close: '关闭',
@@ -217,20 +217,54 @@
             title: 'サイドバー固定',
             hideHome: 'ホームを非表示',
             hideFollow: 'フォローを非表示',
-            hidePostButton: '投稿を非表示',
+            hidePostButton: '投稿 / 記事を非表示',
             hideCall: '通話を非表示',
             hideRightColumn: '右カラムを非表示',
             pinBookmarksBelowX: 'ブックマークを固定',
             cssWidth: 'メイン欄の幅',
             layoutOffset: '左+メインの位置',
             layoutOffsetHint: '← 左 · 右 →',
-            bookmarks: 'ブックマーク',
+            bookmarks: '履歴',
             settings: 'サイドバー固定設定',
             saveRefresh: '保存して更新',
             close: '閉じる',
         },
     };
-    const currentLanguage = languages[navigator.language || navigator.userLanguage] || languages.en;
+    // 克隆探索等导航项时，可见文案可能仍写着「探索」，需一并替换
+    const NAV_LABEL_REPLACE_RE =
+        /^(Explore|探索|搜尋|話題を検索|Home|主页|主頁|ホーム|Notifications|通知|Messages|私信|訊息|メッセージ|Bookmarks|History|书签|書籤|历史|歷史|ブックマーク|履歴)$/i;
+
+    // 跟 X 侧栏语言对齐（浏览器语言常是 en，但 X 界面是中文）
+    function resolveLanguagePack() {
+        const probe =
+            document.querySelector('nav a[href="/explore"]') ||
+            document.querySelector('nav a[href="/home"]') ||
+            document.querySelector('nav a[href="/notifications"]') ||
+            document.querySelector('[' + LEFT_NAV_MARK + '="1"] a[href="/explore"]');
+        const sample = probe
+            ? ((probe.getAttribute('aria-label') || '') + ' ' + (probe.textContent || '')).trim()
+            : '';
+        if (/探索|主页|通知|私信|关注/.test(sample)) return languages['zh-CN'];
+        if (/搜尋|主頁|訊息|關注|話題/.test(sample)) return languages['zh-TW'];
+        if (/ホーム|メッセージ|話題を検索|通知/.test(sample) && !/Explore|Home/i.test(sample)) {
+            return languages.ja;
+        }
+        if (/Explore|Notifications|Messages|Home/i.test(sample) && !/[\u4e00-\u9fff]/.test(sample)) {
+            return languages.en;
+        }
+
+        const lang = String(navigator.language || navigator.userLanguage || 'en').toLowerCase();
+        if (lang.startsWith('zh-tw') || lang.startsWith('zh-hk') || lang.startsWith('zh-hant')) {
+            return languages['zh-TW'];
+        }
+        if (lang.startsWith('zh')) return languages['zh-CN'];
+        if (lang.startsWith('ja')) return languages.ja;
+        return languages[navigator.language || navigator.userLanguage] || languages.en;
+    }
+
+    // Settings menu stays English; pinned History label follows X sidebar language
+    const menuLanguage = languages.en;
+    let currentLanguage = menuLanguage;
 
     function createSettingsPanel() {
         if (document.getElementById(PANEL_ID)) return;
@@ -241,7 +275,7 @@
             <div class="xpin-panel-content">
                 <div class="xpin-header">
                     <div class="xpin-header-title">
-                        <h2>${currentLanguage.title}</h2>
+                        <h2>${menuLanguage.title}</h2>
                         <span class="xpin-version">v${SCRIPT_VERSION}</span>
                     </div>
                 </div>
@@ -250,30 +284,30 @@
                         <label class="xpin-toggle">
                             <input type="checkbox" id="xpinHideHome" ${settings.hideHome ? 'checked' : ''}>
                             <span class="xpin-slider"></span>
-                            <span class="xpin-label">${currentLanguage.hideHome}</span>
+                            <span class="xpin-label">${menuLanguage.hideHome}</span>
                         </label>
                         <label class="xpin-toggle">
                             <input type="checkbox" id="xpinHideFollow" ${settings.hideFollow ? 'checked' : ''}>
                             <span class="xpin-slider"></span>
-                            <span class="xpin-label">${currentLanguage.hideFollow}</span>
+                            <span class="xpin-label">${menuLanguage.hideFollow}</span>
                         </label>
                         <label class="xpin-toggle">
                             <input type="checkbox" id="xpinHidePost" ${settings.hidePostButton ? 'checked' : ''}>
                             <span class="xpin-slider"></span>
-                            <span class="xpin-label">${currentLanguage.hidePostButton}</span>
+                            <span class="xpin-label">${menuLanguage.hidePostButton}</span>
                         </label>
                         <label class="xpin-toggle">
                             <input type="checkbox" id="xpinHideCall" ${settings.hideCall ? 'checked' : ''}>
                             <span class="xpin-slider"></span>
-                            <span class="xpin-label">${currentLanguage.hideCall}</span>
+                            <span class="xpin-label">${menuLanguage.hideCall}</span>
                         </label>
                         <label class="xpin-toggle">
                             <input type="checkbox" id="xpinHideRight" ${settings.hideRightColumn ? 'checked' : ''}>
                             <span class="xpin-slider"></span>
-                            <span class="xpin-label">${currentLanguage.hideRightColumn}</span>
+                            <span class="xpin-label">${menuLanguage.hideRightColumn}</span>
                         </label>
                         <div class="xpin-width-row">
-                            <span class="xpin-label">${currentLanguage.cssWidth}</span>
+                            <span class="xpin-label">${menuLanguage.cssWidth}</span>
                             <div class="xpin-width-wrap">
                                 <input type="number" id="xpinCssWidth" class="xpin-width-input" value="${settings.cssWidth}" min="400" max="1200">
                                 <span class="xpin-width-unit">px</span>
@@ -281,24 +315,24 @@
                         </div>
                         <div class="xpin-offset-block">
                             <div class="xpin-offset-head">
-                                <span class="xpin-label">${currentLanguage.layoutOffset}</span>
+                                <span class="xpin-label">${menuLanguage.layoutOffset}</span>
                                 <span class="xpin-offset-value" id="xpinLayoutOffsetValue">${settings.layoutOffset}px</span>
                             </div>
                             <input type="range" id="xpinLayoutOffset" class="xpin-range"
                                 min="${LAYOUT_OFFSET_MIN}" max="${LAYOUT_OFFSET_MAX}" step="5"
                                 value="${settings.layoutOffset}">
-                            <div class="xpin-offset-hint">${currentLanguage.layoutOffsetHint}</div>
+                            <div class="xpin-offset-hint">${menuLanguage.layoutOffsetHint}</div>
                         </div>
                         <label class="xpin-toggle">
                             <input type="checkbox" id="xpinPinBookmarks" ${settings.pinBookmarksBelowX ? 'checked' : ''}>
                             <span class="xpin-slider"></span>
-                            <span class="xpin-label">${currentLanguage.pinBookmarksBelowX}</span>
+                            <span class="xpin-label">${menuLanguage.pinBookmarksBelowX}</span>
                         </label>
                     </div>
                 </div>
                 <div class="xpin-buttons">
-                    <button id="xpinSave" class="xpin-btn xpin-btn-primary">${currentLanguage.saveRefresh}</button>
-                    <button id="xpinClose" class="xpin-btn xpin-btn-secondary">${currentLanguage.close}</button>
+                    <button id="xpinSave" class="xpin-btn xpin-btn-primary">${menuLanguage.saveRefresh}</button>
+                    <button id="xpinClose" class="xpin-btn xpin-btn-secondary">${menuLanguage.close}</button>
                 </div>
             </div>
         `;
@@ -719,7 +753,7 @@
     watchCleanMenuSettingsPanel();
     console.info('[x-sidebar-pin] v' + SCRIPT_VERSION);
 
-    GM_registerMenuCommand(currentLanguage.settings, openSettingsPanel);
+    GM_registerMenuCommand(menuLanguage.settings, openSettingsPanel);
 
     function findBrandXLink(left) {
         if (!left) return null;
@@ -829,14 +863,21 @@
     }
 
     function applyBookmarksBrandContent(link, styleHref) {
+        const label = resolveLanguagePack().bookmarks;
         link.id = BOOKMARKS_LINK_ID;
         // href 故意不用 /i/history，避免 X 按路径套侧栏布局样式
         link.setAttribute('href', styleHref || '/home');
-        link.setAttribute('aria-label', currentLanguage.bookmarks);
+        link.setAttribute('aria-label', label);
         link.setAttribute('role', 'link');
         link.setAttribute('data-x-pin-bookmarks', '1');
         link.removeAttribute('data-testid');
         link.removeAttribute('aria-current');
+        link.querySelectorAll('span').forEach((span) => {
+            if (span.childElementCount !== 0) return;
+            const text = (span.textContent || '').trim();
+            if (!text) return;
+            if (NAV_LABEL_REPLACE_RE.test(text)) span.textContent = label;
+        });
         bindBookmarksNavigation(link);
         updateBookmarksActiveState(link);
     }
@@ -1044,6 +1085,64 @@
             const row = el.closest('a') || el;
             row.style.setProperty('display', 'none', 'important');
             row.setAttribute('data-x-pin-hide-follow', '1');
+        });
+    }
+
+    const POST_OR_ARTICLE_LABEL_RE =
+        /^(Post|Posts|Tweet|Tweets|发帖|發帖|發佈|发布|投稿|Articles?|文章|寫文章|写文章|記事)$/i;
+    const POST_OR_ARTICLE_ICON_RE = /icon-(compose|post|tweet|article|articles|text-article|newspaper)/i;
+
+    function hideSidebarPostAndArticles() {
+        if (!settings.hidePostButton) return;
+        const left = markLeftNav(findLeftNav());
+        if (!left) return;
+
+        const hideRow = (el) => {
+            if (!el || isPinnedBookmarksEl(el) || isInsideOverlayMenu(el)) return;
+            const row =
+                el.closest('a, button, [role="link"], [role="button"], [role="tab"]') ||
+                el.closest('nav > *, [role="navigation"] > *') ||
+                el;
+            if (!row || isPinnedBookmarksEl(row)) return;
+            row.style.setProperty('display', 'none', 'important');
+            row.setAttribute('data-x-pin-hide-post', '1');
+        };
+
+        left.querySelectorAll(
+            'a[href], button, [role="link"], [role="button"], [role="tab"], [data-icon], [data-testid="SideNav_NewTweet_Button"]'
+        ).forEach((el) => {
+            if (el.id === BOOKMARKS_LINK_ID || el.closest('#' + BOOKMARKS_LINK_ID)) return;
+
+            const href = el.getAttribute('href') || '';
+            if (/\/compose\/(post|tweet|article|articles)\b/i.test(href)) {
+                hideRow(el);
+                return;
+            }
+
+            const testid = el.getAttribute('data-testid') || '';
+            if (testid === 'SideNav_NewTweet_Button') {
+                hideRow(el);
+                return;
+            }
+
+            const icon =
+                el.getAttribute('data-icon') ||
+                (el.querySelector && el.querySelector('[data-icon]')?.getAttribute('data-icon')) ||
+                '';
+            if (POST_OR_ARTICLE_ICON_RE.test(icon)) {
+                hideRow(el);
+                return;
+            }
+
+            const labels = [];
+            const aria = (el.getAttribute('aria-label') || '').trim();
+            if (aria) labels.push(aria.split(/\s*\d/)[0].trim());
+            el.querySelectorAll('span').forEach((span) => {
+                if (span.childElementCount !== 0) return;
+                const t = (span.textContent || '').trim();
+                if (t) labels.push(t);
+            });
+            if (labels.some((t) => POST_OR_ARTICLE_LABEL_RE.test(t))) hideRow(el);
         });
     }
 
@@ -1262,7 +1361,35 @@
             ${LEFT_NAV_SCOPE} a[href="/compose/post"],
             ${LEFT_NAV_SCOPE} a[href*="/compose/tweet"],
             ${LEFT_NAV_SCOPE} a:has([data-icon="icon-compose"]),
-            ${LEFT_NAV_SCOPE} button:has([data-icon="icon-compose"]) {
+            ${LEFT_NAV_SCOPE} button:has([data-icon="icon-compose"]),
+            /* Articles long-form entry (often still visible after hiding Post) */
+            ${LEFT_NAV_SCOPE} a[href="/compose/articles"],
+            ${LEFT_NAV_SCOPE} a[href^="/compose/articles?"],
+            ${LEFT_NAV_SCOPE} a[href="/compose/article"],
+            ${LEFT_NAV_SCOPE} a[href^="/compose/article?"],
+            nav a[href="/compose/articles"],
+            nav a[href^="/compose/articles?"],
+            nav a[href="/compose/article"],
+            nav a[href^="/compose/article?"],
+            header[role="banner"] a[href*="/compose/article"],
+            a[href="/compose/articles"],
+            a[href^="/compose/articles?"],
+            ${LEFT_NAV_SCOPE} a[aria-label="Articles"],
+            ${LEFT_NAV_SCOPE} a[aria-label="文章"],
+            ${LEFT_NAV_SCOPE} a[aria-label="寫文章"],
+            ${LEFT_NAV_SCOPE} a[aria-label="記事"],
+            nav a[aria-label="Articles"],
+            nav a[aria-label="文章"],
+            nav a[aria-label="寫文章"],
+            nav a[aria-label="記事"],
+            ${LEFT_NAV_SCOPE} a:has([data-icon="icon-article"]),
+            ${LEFT_NAV_SCOPE} a:has([data-icon="icon-articles"]),
+            ${LEFT_NAV_SCOPE} a:has([data-icon="icon-text-article"]),
+            nav a:has([data-icon="icon-article"]),
+            nav a:has([data-icon="icon-articles"]),
+            nav a:has([data-icon="icon-text-article"]),
+            ${LEFT_NAV_SCOPE} [data-x-pin-hide-post="1"],
+            nav [data-x-pin-hide-post="1"] {
                 display: none !important;
             }
         `);
@@ -1381,6 +1508,7 @@
         ensurePinnedBookmarks();
         hideSidebarFollow();
         hideSidebarCall();
+        hideSidebarPostAndArticles();
         applyLayoutShift();
         applyResponsivePrimaryLayout();
         fitSettingsPanelToViewport();

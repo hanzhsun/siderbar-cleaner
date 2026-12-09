@@ -71,6 +71,7 @@
 
 - **左栏定位**：优先带 X 标的 sticky 轨。
 - **插入位置**：新版 X 标在 `nav` **外面**；往 `brand.after` 插入会被 React 重渲染清掉。改为 **克隆 nav 里的探索/主页项**，`insertBefore` 成 `nav` 第一项（主页若被 Hide Home 藏起，视觉上就是 X → 书签 → 探索）。
+- **文案**：显示为「历史 / History」（与 X 侧栏命名一致）；克隆探索项时会改掉可见文字，避免仍显示「探索」。
 - **图标**：改所有 SVG 的 `path` + `data-icon`（`icon-bookmark` / `icon-bookmark-fill`）。
 - **跳转**：`href` 故意不用 `/i/history`；点击时 `preventDefault`，优先点原生链，否则 `pushState` + 兜底点击。
 - **原生入口**：侧栏若已有原生 History/Bookmarks 则隐藏，避免重复。
