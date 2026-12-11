@@ -3,11 +3,11 @@
 // @name:zh-CN   X/Twitter 侧栏固定增强
 // @name:zh-TW   X/Twitter 側欄固定增強
 // @name:ja      X/Twitter サイドバー固定
-// @version      1.4.1
-// @description  Hide Home / Follow / Post & Articles / Call / Right column; pin Bookmarks; shift left+main; scrollable settings (incl. Clean menu). Supports new x-web main/aside layout.
-// @description:zh-CN 隐藏主页、关注、发帖、通话、右侧栏；钉选书签；整体左右移位；设置面板可滚动（含 Clean menu）。兼容新版 x-web main/aside 布局。
-// @description:zh-TW 隱藏主頁、關注、發帖、通話、右側欄；釘選書籤；整體左右移位；設定面板可捲動（含 Clean menu）。兼容新版 x-web main/aside 佈局。
-// @description:ja    ホーム等を非表示；位置調整；設定パネルスクロール（Clean menu含む）。新x-webのmain/asideレイアウト対応。
+// @version      1.5
+// @description  Hide Home / Follow / Post & Articles / Call / Right column; pin Bookmarks; shift left+main; remember portrait/landscape position. Supports new x-web main/aside layout.
+// @description:zh-CN 隐藏主页、关注、发帖、通话、右侧栏；钉选书签；整体左右移位；横竖屏分别记住位置滑条。兼容新版 x-web main/aside 布局。
+// @description:zh-TW 隱藏主頁、關注、發帖、通話、右側欄；釘選書籤；整體左右移位；橫豎屏分別記住位置滑條。兼容新版 x-web main/aside 佈局。
+// @description:ja    ホーム等を非表示；位置調整；縦横で位置スライダーを別記憶。新x-webのmain/asideレイアウト対応。
 // @license      MIT
 // @author       hanzhsun
 // @match        https://x.com/*
@@ -25,7 +25,7 @@
 (function () {
     'use strict';
 
-    const SCRIPT_VERSION = '1.4.1';
+    const SCRIPT_VERSION = '1.5';
     const PANEL_ID = 'xSidebarPinSettingsPanel';
     const CLEAN_MENU_PANEL_ID = 'settingsPanel';
     const BOOKMARKS_LINK_ID = 'x-clean-bookmarks-link';
@@ -34,6 +34,8 @@
     const CALL_ARIA_RE = /^(Call|Calls|通话|通話|コール)\b/i;
     const LAYOUT_OFFSET_MIN = -400;
     const LAYOUT_OFFSET_MAX = 400;
+    const CSS_WIDTH_MIN = 400;
+    const CSS_WIDTH_MAX = 1200;
     const LEFT_NAV_MARK = 'data-x-pin-left';
     // 必须用 :is() 包起来再写后代选择器；逗号列表只会把后代接到最后一项，
     // 否则会变成 `header[role=banner] { display:none }` 把整栏藏掉。
@@ -140,6 +142,34 @@
         return Math.max(LAYOUT_OFFSET_MIN, Math.min(LAYOUT_OFFSET_MAX, Math.round(n)));
     }
 
+    function clampCssWidth(value) {
+        const n = Number(value);
+        if (!Number.isFinite(n)) return defaultSettings.cssWidth;
+        return Math.max(CSS_WIDTH_MIN, Math.min(CSS_WIDTH_MAX, Math.round(n)));
+    }
+
+    function isLandscape() {
+        try {
+            return window.matchMedia('(orientation: landscape)').matches;
+        } catch (e) {
+            const { width } = getViewportMetricsSafe();
+            return width >= (window.innerHeight || 0);
+        }
+    }
+
+    function getViewportMetricsSafe() {
+        const layoutW = Math.floor(document.documentElement.clientWidth || window.innerWidth || 0);
+        const vv = window.visualViewport;
+        if (!vv || !(vv.width > 0)) return { width: layoutW, left: 0 };
+        const visualW = Math.floor(vv.width);
+        return {
+            width: layoutW > 0 ? Math.min(layoutW, visualW) : visualW,
+            left: Math.round(vv.offsetLeft || 0),
+        };
+    }
+
+    const legacyLayoutOffset = clampLayoutOffset(GM_getValue('layoutOffset', defaultSettings.layoutOffset));
+
     const settings = {
         hideHome: GM_getValue('hideHome', defaultSettings.hideHome),
         hideFollow: GM_getValue('hideFollow', defaultSettings.hideFollow),
@@ -153,9 +183,21 @@
             'hideRightColumn',
             GM_getValue('fixZoomLayout', defaultSettings.hideRightColumn)
         ),
-        cssWidth: GM_getValue('cssWidth', defaultSettings.cssWidth),
-        layoutOffset: clampLayoutOffset(GM_getValue('layoutOffset', defaultSettings.layoutOffset)),
+        cssWidth: clampCssWidth(GM_getValue('cssWidth', defaultSettings.cssWidth)),
+        layoutOffsetPortrait: clampLayoutOffset(GM_getValue('layoutOffsetPortrait', legacyLayoutOffset)),
+        layoutOffsetLandscape: clampLayoutOffset(GM_getValue('layoutOffsetLandscape', legacyLayoutOffset)),
+        layoutOffset: legacyLayoutOffset,
     };
+
+    function preferredLayoutOffset() {
+        return isLandscape() ? settings.layoutOffsetLandscape : settings.layoutOffsetPortrait;
+    }
+
+    function syncActiveOrientationPrefs() {
+        settings.layoutOffset = preferredLayoutOffset();
+    }
+
+    syncActiveOrientationPrefs();
 
     const BOOKMARK_ICON_OUTLINE =
         'M4 4.5C4 3.12 5.119 2 6.5 2h11C18.881 2 20 3.12 20 4.5v18.44l-8-5.71-8 5.71V4.5zM6.5 4c-.276 0-.5.22-.5.5v14.56l6-4.29 6 4.29V4.5c0-.28-.224-.5-.5-.5h-11z';
@@ -175,7 +217,7 @@
             pinBookmarksBelowX: 'Pin Bookmarks',
             cssWidth: 'Primary column width',
             layoutOffset: 'Left + main position',
-            layoutOffsetHint: '← Left · Right →',
+            layoutOffsetHint: '← Left · Right → · remembered per orientation',
             bookmarks: 'History',
             settings: 'Sidebar Pin Settings',
             saveRefresh: 'Save & refresh',
@@ -191,7 +233,7 @@
             pinBookmarksBelowX: '釘選書籤',
             cssWidth: '主欄寬度',
             layoutOffset: '左側欄 + 主欄位置',
-            layoutOffsetHint: '← 左移 · 右移 →',
+            layoutOffsetHint: '← 左移 · 右移 → · 橫豎屏分別記住',
             bookmarks: '歷史',
             settings: '側欄固定設定',
             saveRefresh: '保存並刷新',
@@ -207,7 +249,7 @@
             pinBookmarksBelowX: '钉选书签',
             cssWidth: '主栏宽度',
             layoutOffset: '左侧栏 + 主栏位置',
-            layoutOffsetHint: '← 左移 · 右移 →',
+            layoutOffsetHint: '← 左移 · 右移 → · 横竖屏分别记住',
             bookmarks: '历史',
             settings: '侧栏固定设置',
             saveRefresh: '保存并刷新',
@@ -223,7 +265,7 @@
             pinBookmarksBelowX: 'ブックマークを固定',
             cssWidth: 'メイン欄の幅',
             layoutOffset: '左+メインの位置',
-            layoutOffsetHint: '← 左 · 右 →',
+            layoutOffsetHint: '← 左 · 右 → · 向き別に記憶',
             bookmarks: '履歴',
             settings: 'サイドバー固定設定',
             saveRefresh: '保存して更新',
@@ -309,18 +351,18 @@
                         <div class="xpin-width-row">
                             <span class="xpin-label">${menuLanguage.cssWidth}</span>
                             <div class="xpin-width-wrap">
-                                <input type="number" id="xpinCssWidth" class="xpin-width-input" value="${settings.cssWidth}" min="400" max="1200">
+                                <input type="number" id="xpinCssWidth" class="xpin-width-input" value="${settings.cssWidth}" min="${CSS_WIDTH_MIN}" max="${CSS_WIDTH_MAX}">
                                 <span class="xpin-width-unit">px</span>
                             </div>
                         </div>
                         <div class="xpin-offset-block">
                             <div class="xpin-offset-head">
-                                <span class="xpin-label">${menuLanguage.layoutOffset}</span>
-                                <span class="xpin-offset-value" id="xpinLayoutOffsetValue">${settings.layoutOffset}px</span>
+                                <span class="xpin-label">${menuLanguage.layoutOffset}（<span id="xpinLayoutOrient">${isLandscape() ? 'Landscape' : 'Portrait'}</span>）</span>
+                                <span class="xpin-offset-value" id="xpinLayoutOffsetValue">${preferredLayoutOffset()}px</span>
                             </div>
                             <input type="range" id="xpinLayoutOffset" class="xpin-range"
                                 min="${LAYOUT_OFFSET_MIN}" max="${LAYOUT_OFFSET_MAX}" step="5"
-                                value="${settings.layoutOffset}">
+                                value="${preferredLayoutOffset()}">
                             <div class="xpin-offset-hint">${menuLanguage.layoutOffsetHint}</div>
                         </div>
                         <label class="xpin-toggle">
@@ -342,6 +384,7 @@
         const cssWidthInput = document.getElementById('xpinCssWidth');
         const layoutOffsetInput = document.getElementById('xpinLayoutOffset');
         const layoutOffsetValue = document.getElementById('xpinLayoutOffsetValue');
+        const layoutOrientLabel = document.getElementById('xpinLayoutOrient');
         const syncWidthState = () => {
             const on = hideRightCheckbox.checked;
             cssWidthInput.disabled = !on;
@@ -354,7 +397,12 @@
             const offset = clampLayoutOffset(value);
             layoutOffsetInput.value = String(offset);
             layoutOffsetValue.textContent = offset + 'px';
-            settings.layoutOffset = offset;
+            if (layoutOrientLabel) {
+                layoutOrientLabel.textContent = isLandscape() ? 'Landscape' : 'Portrait';
+            }
+            if (isLandscape()) settings.layoutOffsetLandscape = offset;
+            else settings.layoutOffsetPortrait = offset;
+            syncActiveOrientationPrefs();
             applyLayoutShift();
             applyResponsivePrimaryLayout(true);
         };
@@ -369,8 +417,11 @@
             settings.hideCall = document.getElementById('xpinHideCall').checked;
             settings.pinBookmarksBelowX = document.getElementById('xpinPinBookmarks').checked;
             settings.hideRightColumn = document.getElementById('xpinHideRight').checked;
-            settings.cssWidth = parseInt(document.getElementById('xpinCssWidth').value, 10) || 680;
-            settings.layoutOffset = clampLayoutOffset(document.getElementById('xpinLayoutOffset').value);
+            settings.cssWidth = clampCssWidth(cssWidthInput.value);
+            const offset = clampLayoutOffset(layoutOffsetInput.value);
+            if (isLandscape()) settings.layoutOffsetLandscape = offset;
+            else settings.layoutOffsetPortrait = offset;
+            syncActiveOrientationPrefs();
 
             GM_setValue('hideHome', settings.hideHome);
             GM_setValue('hideFollow', settings.hideFollow);
@@ -379,6 +430,8 @@
             GM_setValue('pinBookmarksBelowX', settings.pinBookmarksBelowX);
             GM_setValue('hideRightColumn', settings.hideRightColumn);
             GM_setValue('cssWidth', settings.cssWidth);
+            GM_setValue('layoutOffsetPortrait', settings.layoutOffsetPortrait);
+            GM_setValue('layoutOffsetLandscape', settings.layoutOffsetLandscape);
             GM_setValue('layoutOffset', settings.layoutOffset);
             location.reload();
         });
@@ -398,9 +451,24 @@
         }
     }
 
+    function syncOrientationControls() {
+        const panel = document.getElementById(PANEL_ID);
+        if (!panel) return;
+        const cssWidthInput = document.getElementById('xpinCssWidth');
+        const layoutOffsetInput = document.getElementById('xpinLayoutOffset');
+        const layoutOffsetValue = document.getElementById('xpinLayoutOffsetValue');
+        const layoutOrientLabel = document.getElementById('xpinLayoutOrient');
+        if (cssWidthInput) cssWidthInput.value = String(settings.cssWidth);
+        const offset = preferredLayoutOffset();
+        if (layoutOffsetInput) layoutOffsetInput.value = String(offset);
+        if (layoutOffsetValue) layoutOffsetValue.textContent = offset + 'px';
+        if (layoutOrientLabel) layoutOrientLabel.textContent = isLandscape() ? 'Landscape' : 'Portrait';
+    }
+
     function openSettingsPanel() {
         const panel = document.getElementById(PANEL_ID);
         if (!panel) return;
+        syncOrientationControls();
         panel.style.display = 'flex';
         requestAnimationFrame(() => fitOverlayPanelToViewport(panel, 440));
     }
@@ -1184,14 +1252,7 @@
     }
 
     function getViewportMetrics() {
-        const layoutW = Math.floor(document.documentElement.clientWidth || window.innerWidth || 0);
-        const vv = window.visualViewport;
-        if (!vv || !(vv.width > 0)) return { width: layoutW, left: 0 };
-        const visualW = Math.floor(vv.width);
-        return {
-            width: layoutW > 0 ? Math.min(layoutW, visualW) : visualW,
-            left: Math.round(vv.offsetLeft || 0),
-        };
+        return getViewportMetricsSafe();
     }
 
     function getLeftNavRight() {
@@ -1199,7 +1260,7 @@
         if (!left) return 88;
         const nav = left.querySelector('nav') || left;
         // margin-left 移位会计入 getBoundingClientRect，布局计算时去掉整体偏移
-        const shift = settings.layoutOffset || 0;
+        const shift = preferredLayoutOffset() || 0;
         const right = Math.round(nav.getBoundingClientRect().right) - shift;
         if (right >= 40 && right <= 420) return right;
         const width = Math.round(left.getBoundingClientRect().width);
@@ -1231,6 +1292,7 @@
 
     function applyLayoutShift() {
         const root = document.documentElement;
+        syncActiveOrientationPrefs();
         const shift = clampLayoutOffset(settings.layoutOffset);
         settings.layoutOffset = shift;
         if (!shift || isChatPage()) {
@@ -1286,6 +1348,7 @@
         lastPrimaryEl = primary;
 
         // 侧栏不动；主栏视口居中，左边界不压过侧栏（含 iPad 缩放）
+        syncActiveOrientationPrefs();
         const { width: viewport, left: visLeft } = getViewportMetrics();
         const sideGap = 12;
         const minLeft = Math.max(getLeftNavRight() + sideGap, visLeft + sideGap);
@@ -1539,7 +1602,13 @@
         resizeTimer = setTimeout(tick, 100);
     };
     window.addEventListener('resize', onResize);
-    window.addEventListener('orientationchange', () => setTimeout(tick, 300));
+    window.addEventListener('orientationchange', () => {
+        setTimeout(() => {
+            syncActiveOrientationPrefs();
+            syncOrientationControls();
+            tick();
+        }, 300);
+    });
     if (window.visualViewport) {
         window.visualViewport.addEventListener('resize', onResize);
         window.visualViewport.addEventListener('scroll', () => {

@@ -1,10 +1,10 @@
-# X/Twitter Sidebar Pin · v1.4 实现说明
+# X/Twitter Sidebar Pin · v1.5 实现说明
 
 配合主脚本 4.0 使用。设置独立存储；菜单：Tampermonkey → **侧栏固定设置**。
 
 若 4.0 里也开了「隐藏右侧栏」，建议关掉，改由本脚本负责，避免样式互相覆盖。
 
-设置项顺序：**隐藏主页 → 隐藏关注 → 隐藏发帖 → 隐藏通话 → 隐藏右侧栏（含主栏宽度）→ 整体位置滑条 → 钉选书签**。保存后写 `GM_setValue` 并刷新页面。
+设置项顺序：**隐藏主页 → 隐藏关注 → 隐藏发帖 → 隐藏通话 → 隐藏右侧栏（含主栏宽度）→ 整体位置滑条（当前取向，横竖屏分记）→ 钉选书签**。保存后写 `GM_setValue` 并刷新页面。
 
 ---
 
@@ -54,16 +54,17 @@
   2. 量左侧栏右边界 `getBoundingClientRect().right`。
   3. 理想位置：主栏在可见视口水平居中。
   4. **夹紧**：主栏左缘 ≥ 侧栏右缘 + 12px，避免缩放后与侧栏重合；空间不够时缩小主栏宽度（下限约 280px）。
-  5. 宽度优先取设置里的「主栏宽度」（默认 680），再受上述可用空间限制。
+  5. 宽度优先取设置里的「主栏宽度」（`cssWidth`，默认 680），再受上述可用空间限制。
   6. **旧布局**：用「当前 left − 当前 margin」反推自然位置。**新布局**：外层 `justify-center` 栅格已摆位，主要改列宽变量，避免双重位移。
   7. 切页后立刻重算，主栏节点一换就同步校正；约 280ms 后再算一次兜底。钉选书签用站内点击进入 `/i/history`。
 - **时间线铺满**：旧布局内层常有 `max-width: 600px`；新布局靠 `--x-timeline-max-width` / `main` 宽。对仍卡在 480–720px 的节点补 `data-x-pin-stretch`。
 - **聊天页例外**：路径为 `/i/chat`、`/messages` 时加 `html.x-pin-chat-page`，跳过隐藏右侧栏与主栏改布局。
-- **重算时机**：`resize`、`orientationchange`、`visualViewport` 的 resize/scroll、SPA 路由（劫持 `history.pushState` / `replaceState` + `popstate`）、以及 body 的 `MutationObserver`。
+- **重算时机**：`resize`、`orientationchange`（并切换横竖屏位置记忆）、`visualViewport` 的 resize/scroll、SPA 路由（劫持 `history.pushState` / `replaceState` + `popstate`）、以及 body 的 `MutationObserver`。
 
 ## 6. 整体位置滑条
 
-- **做法**：用 CSS 变量 `--x-pin-shift` + `margin-left` 同步平移左侧 `header` 与主栏（避免 `transform` 破坏 sticky）。范围约 -400～+400px；拖动可即时预览，保存后持久化。
+- **做法**：用 CSS 变量 `--x-pin-shift` + `margin-left` 同步平移左侧 `header` 与主栏（避免 `transform` 破坏 sticky）。范围约 -400～+400px；拖动可即时预览。
+- **横竖屏分记**：`layoutOffsetPortrait` / `layoutOffsetLandscape`；滑条编辑的是**当前取向**的值。主栏宽度仍是单一 `cssWidth`。保存时仍写 legacy `layoutOffset`（= 当前取向）以兼容。
 
 ## 7. 钉选书签
 
@@ -82,4 +83,5 @@
 - 自建浮层 `#xSidebarPinSettingsPanel`，通过 `GM_registerMenuCommand` 打开；按可视视口限制高度，中间区域可滚动。
 - 运行时补丁 Clean menu 的 `#settingsPanel`（中间可滚、底部保存按钮常显），不改 Clean menu 脚本本身。
 - 文案按 `navigator.language` 选 en / zh-CN / zh-TW / ja。
-- 「主栏宽度」仅在开启「隐藏右侧栏」时可编辑。
+- 「主栏宽度」仅在开启「隐藏右侧栏」时可编辑（单一值，不按横竖屏分记）。
+- 旧键 `layoutOffset` 在升级时种子到 `layoutOffsetPortrait` / `layoutOffsetLandscape`；保存时继续更新 legacy `layoutOffset` 为当前取向值。

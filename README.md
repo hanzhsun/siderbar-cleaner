@@ -13,30 +13,32 @@
 
 ---
 
-## X/Twitter Sidebar Pin（增强脚本 · 1.4）
+## X/Twitter Sidebar Pin（增强脚本 · 1.5）
 
 与 4.0 配合使用，提供：
 
 - 隐藏主页 / 隐藏关注 / 隐藏发帖 / 隐藏通话 / 隐藏右侧栏 / 钉选书签
 - 隐藏右侧栏时：左侧栏保持原靠边；主栏尽量居中，左边界不超过侧栏
 - 整体位置滑条：左右平移「左侧栏 + 主栏」（`margin-left`，不破坏侧栏 sticky）
+- **横竖屏分记位置**：位置滑条（`layoutOffset`）按竖屏 / 横屏分别持久化；主栏宽度仍是单一值；旋转后自动切换位置
 - 设置面板在页面缩放后可滚动；并对 Clean menu 的 `#settingsPanel` 做视口适配补丁（不改 Clean menu 脚本）
 - iPad / 捏合缩放：按可见视口（`visualViewport`）计算宽度与位置
 - **1.4**：兼容新版 x-web（无 `data-testid` / 无 `header[role=banner]`，改为 `main`/`aside` + 左侧 sticky 栏），并保留旧布局回退；Hide Home 不误伤整栏与顶部 X 标；钉选书签按带 X 标的左栏插入
 - 脚本：`X-Twitter Sidebar Pin.user.js`
-- 版本：**1.4**
+- 版本：**1.5**
 - 菜单：Tampermonkey → **侧栏固定设置**
 
 详细实现说明见 [docs/X-Twitter-Sidebar-Pin.md](docs/X-Twitter-Sidebar-Pin.md)。
 
 ---
 
-## 更好的 X（BetterX · 4.4.1）
+## 更好的 X（BetterX · Stay 4.4.1.1）
 
-X 帖子记录与管理、黄推 / 广告过滤、界面简化与宽屏、一键下载图片 / 视频 / GIF 等。本仓库保存上游 **4.4.1** 原版，以及一份适配 iPad Stay 的修改版。
+X 帖子记录与管理、黄推 / 广告过滤、界面简化与宽屏、一键下载图片 / 视频 / GIF 等。本仓库保存上游 **4.4.1** 原版，以及一份 **最小改动** 的 iPad Stay 版。
 
 - 原版：`更好的 X（BetterX）-4.4.1.user.js`（未改动）
-- Stay 版：`更好的 X（BetterX）-4.4.1-stay.user.js`
+- Stay 版：`更好的 X（BetterX）-4.4.1-stay.user.js`（**4.4.1.1**，仅文件头适配）
+- 广告补丁：`betterx-block-patch.user.js`（**0.2**，Stay 上补回接口级广告过滤 + 宽 CSS / 轻量 scoped DOM；避免与 utags 互相卡顿）
 - 菜单：脚本管理器 → **BetterX：显示 / 隐藏应用徽标**；面板快捷键 `Alt+X`
 
 ### 出处
@@ -48,28 +50,39 @@ X 帖子记录与管理、黄推 / 广告过滤、界面简化与宽屏、一键
 | Greasy Fork | [https://greasyfork.org/scripts/588748](https://greasyfork.org/scripts/588748) |
 
 
-### Stay 版修改
+### Stay 版修改（相对 4.4.1 最小）
 
-在 iPad Safari + Stay 上，原版**完全不注入**（没有徽标、没有右侧小蓝条，脚本第一行代码都不执行）。逐项排查确认原因是 Stay 遇到 `@grant unsafeWindow` 就跳过整个脚本。
+在 iPad Safari + Stay 上，原版**完全不注入**。原因是 Stay 遇到 `@grant unsafeWindow` 会跳过整个脚本。
 
-相对原版的改动：
+Stay 版 **只改文件头**：
 
-- 删除 `// @grant        unsafeWindow`（Stay 遇到它会跳过整个脚本）
-- 删除 `@downloadURL` / `@updateURL`，避免被自动更新回原版
-- 删除多语言 `@name:*`，`@name` 改为 **更好的 X（BetterX）Stay 版**，便于和原版区分
-- **Stay 专用**：无 `unsafeWindow` 时向页面注入 `fetch` 钩子，恢复「关闭广告」的接口级过滤；并补充新 x-web 的 DOM 广告信号（`icon-rocket` / `twclid` 等）
+- 删除 `// @grant        unsafeWindow`
+- 删除 `@downloadURL` / `@updateURL`
+- 删除多语言 `@name:*`，`@name` 改为 **更好的 X（BetterX）Stay 版**
+- 版本号 `4.4.1.1` 便于区分安装
 
-### 功能影响
+**不再**在 Stay 主脚本里塞页面 fetch 钩子 / 性能实验。iPad 广告接口过滤请另装补丁。
 
-没有 `unsafeWindow` 时，脚本在隔离世界，默认钩不到页面网络（与上游 Firefox 兼容模式类似）。Stay 版已用页面注入补回广告接口过滤；以下仍可能受限：
+### BetterX Block Patch（0.2）
+
+脚本：`betterx-block-patch.user.js`
+
+- 页面上下文注入 `fetch` 钩子，剥离 `promotedMetadata` 时间线条目（补 Stay 无 `unsafeWindow`）
+- **CSS 为主**：`article` / `li[data-index]` 上识别火箭标 / `twclid` / ad-disclosure 并折叠（含 `svg[data-icon]`）
+- **轻量 scoped 兜底**：只观察 `main` / `primaryColumn`，对新 `article` 打标；跳过 utags 容器；**不再**全页 MutationObserver + 全局 `:has` 扫库
+- 若已装 BetterX：跟随 `html.BetterX-hide-ads`；单独安装时用 `data-betterx-block-patch="on"` 默认开启
+
+安装顺序建议：BetterX Stay → Block Patch。
+
+### 功能影响（Stay 主脚本）
+
+没有 `unsafeWindow` 时，主脚本在隔离世界，默认钩不到页面网络：
 
 - 部分视频 / GIF 拿不到真实下载地址
 - 部分年龄限制视频无法在页面内直接显示
-- 无法从接口响应识别关注关系，改为主要依靠主页按钮和“正在关注”时间线
+- 无法从接口响应识别关注关系
 
-帖子记录、面板、内容净化、布局、图片下载不受影响。
-
-注：上游的“兼容 Firefox”开关只在 Firefox 下生效，并且是在脚本运行后才判断，因此无法替代这项文件头修改。Userscripts 扩展本身不提供 `unsafeWindow`，换用它也无法恢复上述功能。
+帖子记录、面板、布局、图片下载、DOM 侧内容净化仍可用；**接口级广告过滤靠 Block Patch**。
 
 ---
 
@@ -93,26 +106,28 @@ X 帖子记录与管理、黄推 / 广告过滤、界面简化与宽屏、一键
 
 ---
 
-## 微博藏藏藏（增强脚本 · 1.0）
+## 微博藏藏藏（增强脚本 · 1.1）
 
 相对 7.3 新增、并从净化器中拆出的能力：
 
 - 隐藏右侧栏 / 隐藏翻译 / 隐藏赞赏
 - 左侧栏贴浏览器左边缘（与 X 相同），不对左栏做平移
+- **左侧栏宽度滑条**：设置里可拖动调整；**横竖屏分别记住**
 - 按当前微博 DOM 隐藏右侧整列：`main > [class*="_side_"]`（以及 `.wbpro-side` 所在列），不再依赖已失效的 `Main_side` / `Main_full` / `Frame_main`
 - 主栏（`main > [class*="_full_"]`）按剩余空间拉宽铺满
 - 宽屏下不再沿用微博默认「整块居中」留下的超大空白
 
 **布局参数**
 
-- 桌面（宽度 ≥ 1100）：左侧栏贴边约 **150px**，左栏与主栏间距约 **12px**，**右边距 80px**
+- 默认：竖屏左栏 **88px**、横屏 **150px**（可在设置滑条改，范围约 64–180）
+- 桌面（宽度 ≥ 1100）：右边距约 **80px**，左栏与主栏间距约 **12px**
 - 右边距按 `viewport - 内容宽` 保留，避免 flex `stretch` 把右侧空白挤掉
-- iPad 横屏 / 小笔电（900–1100）：左侧栏约 **135px**、右边距约 48px
-- iPad 竖屏（700–900）：左侧栏约 **120px**、右边距约 32px
-- 更窄屏幕：进一步收紧，尽量保证主栏可读
+- iPad 横屏 / 小笔电（900–1100）：右边距约 48px
+- iPad 竖屏（700–900）：右边距约 32px
+- 更窄屏幕（低于 700）：左栏收起为 0，进一步收紧右边距
 - 使用 `clientWidth` 计算宽度，并监听 `resize`、`orientationchange`、微博 SPA 切页
-- 脚本：`微博藏藏藏-1.0.user.js`
-- 版本：**1.0**
+- 脚本：`微博藏藏藏.user.js`
+- 版本：**1.1**
 - 作者：hanzhsun
 - 菜单：Tampermonkey → **设置**
 

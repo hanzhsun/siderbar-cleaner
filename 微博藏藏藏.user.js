@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         微博藏藏藏
 // @name:zh-CN   微博藏藏藏
-// @version      1.0
-// @description  隐藏右侧栏、翻译与赞赏；主栏铺满并对齐左右留白
-// @description:zh-CN 隐藏右侧栏、翻译与赞赏；主栏铺满并对齐左右留白
+// @version      1.1
+// @description  隐藏右侧栏、翻译与赞赏；主栏铺满并对齐左右留白；可调左侧栏宽窄（横竖屏分记）
+// @description:zh-CN 隐藏右侧栏、翻译与赞赏；主栏铺满并对齐左右留白；可调左侧栏宽窄（横竖屏分记）
 // @license      MIT
 // @author       hanzhsun
 // @match        https://weibo.com/*
@@ -15,14 +15,14 @@
 // @run-at       document-start
 // @grant        GM_addStyle
 // @namespace    https://github.com/siderbar-cleaner/weibo-sidebar
-// @downloadURL  file:///D:/GitHub/siderbar-cleaner/微博藏藏藏-1.0.user.js
-// @updateURL    file:///D:/GitHub/siderbar-cleaner/微博藏藏藏-1.0.user.js
+// @downloadURL  file:///D:/GitHub/siderbar-cleaner/微博藏藏藏.user.js
+// @updateURL    file:///D:/GitHub/siderbar-cleaner/微博藏藏藏.user.js
 // ==/UserScript==
 
 (function () {
     'use strict';
 
-    const SCRIPT_VERSION = '1.0';
+    const SCRIPT_VERSION = '1.1';
     const PANEL_ID = 'wbSidebarSettingsPanel';
     const HIDE_CLASS = 'wb-sidebar-hide-right';
     const HIDE_TRANSLATE_CLASS = 'wb-sidebar-hide-translate';
@@ -38,6 +38,8 @@
     const HIDE_REWARD_ATTR = 'data-wb-sidebar-hide-reward';
     const LAYOUT_ATTRS = [RIGHT_COL_ATTR, LEFT_NAV_ATTR, EXPANDED_ATTR, PAGE_ATTR, CONTENT_ATTR, FEED_ATTR, MAIN_ATTR];
     const LAYOUT_VARS = ['--wbsb-content-w', '--wbsb-right-gap', '--wbsb-left-nav', '--wbsb-mid-gap'];
+    const LEFT_NAV_MIN = 64;
+    const LEFT_NAV_MAX = 180;
 
     const TRANSLATE_LABELS = new Set([
         'translate content',
@@ -58,12 +60,40 @@
         hideRightColumn: true,
         hideTranslate: true,
         hideReward: true,
+        leftNavWidthPortrait: 88,
+        leftNavWidthLandscape: 150,
     };
+
+    function clampLeftNavWidth(value, fallback) {
+        const n = Number(value);
+        if (!Number.isFinite(n)) return fallback;
+        return Math.max(LEFT_NAV_MIN, Math.min(LEFT_NAV_MAX, Math.round(n)));
+    }
+
+    function isLandscape() {
+        try {
+            return window.matchMedia('(orientation: landscape)').matches;
+        } catch (e) {
+            return (window.innerWidth || 0) >= (window.innerHeight || 0);
+        }
+    }
+
+    function preferredLeftNavWidth() {
+        return isLandscape() ? settings.leftNavWidthLandscape : settings.leftNavWidthPortrait;
+    }
 
     const settings = {
         hideRightColumn: GM_getValue('hideRightColumn', defaultSettings.hideRightColumn),
         hideTranslate: GM_getValue('hideTranslate', defaultSettings.hideTranslate),
         hideReward: GM_getValue('hideReward', defaultSettings.hideReward),
+        leftNavWidthPortrait: clampLeftNavWidth(
+            GM_getValue('leftNavWidthPortrait', defaultSettings.leftNavWidthPortrait),
+            defaultSettings.leftNavWidthPortrait
+        ),
+        leftNavWidthLandscape: clampLeftNavWidth(
+            GM_getValue('leftNavWidthLandscape', defaultSettings.leftNavWidthLandscape),
+            defaultSettings.leftNavWidthLandscape
+        ),
     };
 
     if (settings.hideRightColumn) document.documentElement.classList.add(HIDE_CLASS);
@@ -79,6 +109,19 @@
                 fn.apply(this, args);
             }, wait);
         };
+    }
+
+    function syncLeftNavWidthUi(panel) {
+        if (!panel) return;
+        const orientLabel = panel.querySelector('#wbsbLeftNavOrient');
+        const range = panel.querySelector('#wbsbLeftNavWidth');
+        const valueEl = panel.querySelector('#wbsbLeftNavWidthValue');
+        if (!orientLabel || !range || !valueEl) return;
+        const landscape = isLandscape();
+        const width = preferredLeftNavWidth();
+        orientLabel.textContent = landscape ? '横屏' : '竖屏';
+        range.value = String(width);
+        valueEl.textContent = width + 'px';
     }
 
     function createSettingsPanel() {
@@ -111,6 +154,16 @@
                             <span class="wbsb-slider"></span>
                             <span class="wbsb-label">隐藏赞赏</span>
                         </label>
+                        <div class="wbsb-offset-block">
+                            <div class="wbsb-offset-head">
+                                <span class="wbsb-label">左侧栏宽度（<span id="wbsbLeftNavOrient">${isLandscape() ? '横屏' : '竖屏'}</span>）</span>
+                                <span class="wbsb-offset-value" id="wbsbLeftNavWidthValue">${preferredLeftNavWidth()}px</span>
+                            </div>
+                            <input type="range" id="wbsbLeftNavWidth" class="wbsb-range"
+                                min="${LEFT_NAV_MIN}" max="${LEFT_NAV_MAX}" step="2"
+                                value="${preferredLeftNavWidth()}">
+                            <div class="wbsb-offset-hint">拖动调整当前取向；横竖屏分别记住</div>
+                        </div>
                     </div>
                 </div>
                 <div class="wbsb-buttons">
@@ -121,14 +174,28 @@
         `;
         document.body.appendChild(panel);
 
+        const leftNavRange = document.getElementById('wbsbLeftNavWidth');
+        leftNavRange.addEventListener('input', () => {
+            const width = clampLeftNavWidth(leftNavRange.value, preferredLeftNavWidth());
+            if (isLandscape()) settings.leftNavWidthLandscape = width;
+            else settings.leftNavWidthPortrait = width;
+            syncLeftNavWidthUi(panel);
+            applyRightColumnLayout(true);
+        });
+
         document.getElementById('wbsbSave').addEventListener('click', () => {
             settings.hideRightColumn = document.getElementById('wbsbHideRight').checked;
             settings.hideTranslate = document.getElementById('wbsbHideTranslate').checked;
             settings.hideReward = document.getElementById('wbsbHideReward').checked;
+            const width = clampLeftNavWidth(leftNavRange.value, preferredLeftNavWidth());
+            if (isLandscape()) settings.leftNavWidthLandscape = width;
+            else settings.leftNavWidthPortrait = width;
             GM_setValue('hideRightColumn', settings.hideRightColumn);
             GM_setValue('hideTranslate', settings.hideTranslate);
             GM_setValue('hideReward', settings.hideReward);
-            tick();
+            GM_setValue('leftNavWidthPortrait', settings.leftNavWidthPortrait);
+            GM_setValue('leftNavWidthLandscape', settings.leftNavWidthLandscape);
+            tick(true);
             panel.style.display = 'none';
         });
         document.getElementById('wbsbClose').addEventListener('click', () => {
@@ -223,6 +290,32 @@
         #${PANEL_ID} .wbsb-label {
             font-size: 16px;
             color: #333;
+        }
+        #${PANEL_ID} .wbsb-offset-block {
+            margin: 16px 0 8px;
+        }
+        #${PANEL_ID} .wbsb-offset-head {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 8px;
+        }
+        #${PANEL_ID} .wbsb-offset-value {
+            font-size: 14px;
+            font-variant-numeric: tabular-nums;
+            color: #666;
+            flex-shrink: 0;
+        }
+        #${PANEL_ID} .wbsb-range {
+            width: 100%;
+            accent-color: #ff8200;
+            cursor: pointer;
+        }
+        #${PANEL_ID} .wbsb-offset-hint {
+            margin-top: 6px;
+            font-size: 12px;
+            color: #888;
         }
         #${PANEL_ID} .wbsb-buttons {
             display: flex;
@@ -369,7 +462,7 @@
     function getLayoutMetrics(viewport, hasLeftNav) {
         let midGap = 12;
         let rightEdgeGap = 80;
-        let leftNavWidth = 150;
+        let leftNavWidth = preferredLeftNavWidth();
 
         if (viewport < 700) {
             midGap = 8;
@@ -378,11 +471,11 @@
         } else if (viewport < 900) {
             midGap = 10;
             rightEdgeGap = 32;
-            leftNavWidth = 120;
+            leftNavWidth = clampLeftNavWidth(preferredLeftNavWidth(), defaultSettings.leftNavWidthPortrait);
         } else if (viewport < 1100) {
             midGap = 12;
             rightEdgeGap = 48;
-            leftNavWidth = 135;
+            leftNavWidth = clampLeftNavWidth(preferredLeftNavWidth(), 135);
         }
 
         if (!hasLeftNav) leftNavWidth = 0;
@@ -653,6 +746,7 @@
         if (hideRight) hideRight.checked = settings.hideRightColumn;
         if (hideTranslate) hideTranslate.checked = settings.hideTranslate;
         if (hideReward) hideReward.checked = settings.hideReward;
+        syncLeftNavWidthUi(panel);
         if (panel) panel.style.display = 'block';
     });
 
@@ -673,7 +767,10 @@
     const onResize = throttle(() => applyRightColumnLayout(true), 200);
     window.addEventListener('resize', onResize, { passive: true });
     window.addEventListener('orientationchange', () => {
-        setTimeout(() => applyRightColumnLayout(true), 300);
+        setTimeout(() => {
+            syncLeftNavWidthUi(document.getElementById(PANEL_ID));
+            applyRightColumnLayout(true);
+        }, 300);
     }, { passive: true });
     if (window.visualViewport) {
         window.visualViewport.addEventListener('resize', onResize, { passive: true });
